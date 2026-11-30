@@ -1,0 +1,4 @@
+# Register the host half of the client-card plugin in a DSH profile.
+- insert:
+    - id: shell-terminal-card
+      name: dsh-shell-terminal-card

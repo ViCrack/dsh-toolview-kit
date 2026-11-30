@@ -1,0 +1,64 @@
+{
+  "name": "dsh-shell-terminal-card",
+  "version": "0.1.0",
+  "description": "Data-driven readable tool cards for DSH shell, file, and JumpServer MCP calls.",
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./client.js": "./lib/client.js",
+    "./config/tools.json": "./config/tools.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "config",
+    "cordis.patch.yml",
+    "docs",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "package.json"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node --check lib/index.js && node --check lib/client.js",
+    "test": "node scripts/build.mjs && node --test test/*.test.mjs",
+    "prepack": "npm run test"
+  },
+  "engines": {
+    "node": ">=22.19.0",
+    "dsh": ">=0.1.0-rc.5"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": ">=4.0.0"
+  },
+  "dsh": {
+    "id": "dsh-shell-terminal-card",
+    "name": "DSH Shell Terminal Cards",
+    "version": "0.1.0",
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ViCrack/dsh-shell-terminal-card.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ViCrack/dsh-shell-terminal-card/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "toolview",
+    "jumpserver"
+  ]
+}

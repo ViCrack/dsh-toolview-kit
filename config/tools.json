@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "description": "Maps DSH wire tool names to card families. Add a tool here and rebuild.",
+  "tools": {
+    "ops_bash": {
+      "kind": "shell",
+      "label": "Bash",
+      "commandKeys": ["command", "cmd", "script", "shellCommand"],
+      "targetKeys": ["ips", "hosts", "targets"]
+    },
+
+    "ops_inspect_local_file": {
+      "kind": "file-read",
+      "label": "Inspect file",
+      "pathKeys": ["path", "filePath"]
+    },
+    "ops_grep": {
+      "kind": "file-read",
+      "label": "Search files",
+      "pathKeys": ["path"],
+      "queryKeys": ["pattern"]
+    },
+    "ops_glob": {
+      "kind": "file-read",
+      "label": "Find files",
+      "pathKeys": ["path"],
+      "queryKeys": ["pattern"]
+    },
+    "ops_stat": {
+      "kind": "file-read",
+      "label": "Inspect metadata",
+      "pathKeys": ["path"]
+    },
+    "ops_diff": {
+      "kind": "file-read",
+      "label": "Preview diff",
+      "pathKeys": ["path"]
+    },
+    "ops_read_files": {
+      "kind": "file-read",
+      "label": "Read files",
+      "pathKeys": ["path", "files"]
+    },
+    "ops_read_table": {
+      "kind": "file-read",
+      "label": "Read table",
+      "pathKeys": ["path", "filePath"]
+    },
+    "ops_read_docx": {
+      "kind": "file-read",
+      "label": "Read document",
+      "pathKeys": ["path", "filePath"]
+    },
+    "ops_read_pdf": {
+      "kind": "file-read",
+      "label": "Read PDF",
+      "pathKeys": ["path", "filePath"]
+    },
+
+    "ops_replace": {
+      "kind": "file-write",
+      "label": "Replace text",
+      "pathKeys": ["path", "filePath"]
+    },
+    "ops_write_file": {
+      "kind": "file-write",
+      "label": "Write file",
+      "pathKeys": ["path", "filePath"]
+    },
+    "ops_edit_file": {
+      "kind": "file-write",
+      "label": "Edit file",
+      "pathKeys": ["path", "filePath"]
+    },
+    "ops_copy": {
+      "kind": "file-write",
+      "label": "Copy file",
+      "pathKeys": ["source", "destination"]
+    },
+    "ops_move": {
+      "kind": "file-write",
+      "label": "Move file",
+      "pathKeys": ["source", "destination"]
+    },
+    "ops_remove": {
+      "kind": "file-write",
+      "label": "Remove file",
+      "pathKeys": ["path", "filePath"]
+    },
+
+    "mcp__jumpserver__execute_command": {
+      "kind": "mcp-shell",
+      "label": "JumpServer",
+      "commandKeys": ["command", "cmd", "script"],
+      "targetKeys": ["ips", "hosts", "targets"]
+    },
+    "mcp__jumpserver-prod__execute_command": {
+      "kind": "mcp-shell",
+      "label": "JumpServer Prod",
+      "commandKeys": ["command", "cmd", "script"],
+      "targetKeys": ["ips", "hosts", "targets"]
+    },
+    "mcp__jumpserver__submit_command": {
+      "kind": "mcp-shell",
+      "label": "JumpServer (async)",
+      "commandKeys": ["command", "cmd", "script"],
+      "targetKeys": ["ips", "hosts", "targets"]
+    },
+    "mcp__jumpserver-prod__submit_command": {
+      "kind": "mcp-shell",
+      "label": "JumpServer Prod (async)",
+      "commandKeys": ["command", "cmd", "script"],
+      "targetKeys": ["ips", "hosts", "targets"]
+    }
+  }
+}

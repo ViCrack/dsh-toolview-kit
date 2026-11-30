@@ -1,0 +1,223 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const clientPath = join(root, 'lib/client.js');
+const mapPath = join(root, 'config/tools.json');
+
+/** The tool names dsh-ops publishes (TOOL_PREFIX + registry entries) plus JumpServer MCP commands. */
+const EXPECTED_OPS_FILE_TOOLS = [
+  'ops_inspect_local_file',
+  'ops_grep',
+  'ops_glob',
+  'ops_stat',
+  'ops_diff',
+  'ops_read_files',
+  'ops_read_table',
+  'ops_read_docx',
+  'ops_read_pdf',
+  'ops_replace',
+  'ops_write_file',
+  'ops_edit_file',
+  'ops_copy',
+  'ops_move',
+  'ops_remove'
+];
+const EXPECTED_MCP_COMMANDS = [
+  'mcp__jumpserver__execute_command',
+  'mcp__jumpserver-prod__execute_command',
+  'mcp__jumpserver__submit_command',
+  'mcp__jumpserver-prod__submit_command'
+];
+
+function loadMap() {
+  return JSON.parse(readFileSync(mapPath, 'utf8')).tools;
+}
+
+/** Minimal React stand-in: enough for createElement + useState in this plugin. */
+function createReactStub() {
+  const noop = () => {};
+  return {
+    createElement(type, props, ...children) {
+      return { type, props: { ...(props || {}), children: children.length <= 1 ? children[0] : children } };
+    },
+    useState(initial) {
+      return [typeof initial === 'function' ? initial() : initial, noop];
+    }
+  };
+}
+
+/** Loads lib/client.js in a fake browser + module environment, returns the plugin and registrations. */
+function loadPlugin() {
+  const registrations = new Map();
+  const injections = [];
+  let captured = null;
+  const context = {
+    console,
+    setTimeout,
+    navigator: undefined,
+    document: undefined,
+    window: {
+      __ModuleLoader__: {
+        load(options) {
+          captured = options;
+        }
+      }
+    }
+  };
+  context.globalThis = context;
+  vm.createContext(context);
+  vm.runInContext(readFileSync(clientPath, 'utf8'), context, { filename: 'lib/client.js' });
+  assert.ok(captured, 'client.js must call window.__ModuleLoader__.load');
+  assert.equal(captured.id, 'dsh-shell-terminal-card', 'loader id must equal the package name');
+
+  const plugin = captured.factory((specifier) => {
+    if (specifier === 'react') return createReactStub();
+    throw new Error('unexpected require: ' + specifier);
+  });
+
+  const ctx = {
+    slots: {
+      inject(slotName, factory) {
+        injections.push(slotName);
+        const registration = factory();
+        assert.ok(registration && (typeof registration === 'function' || typeof registration === 'object'), 'factory must return a registration disposer');
+      },
+      register(spec, view) {
+        registrations.set(spec.key, { spec, view });
+        return () => registrations.delete(spec.key);
+      }
+    }
+  };
+  plugin.apply(ctx);
+  return { plugin, injections, registrations };
+}
+
+/** Flattens a React element tree into its visible text. */
+function textOf(node) {
+  if (node === null || node === undefined || node === false || node === true) return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join(' ');
+  if (typeof node === 'object' && typeof node.type === 'function') return textOf(node.type(node.props));
+  if (typeof node === 'object' && node.props) return textOf(node.props.children);
+  return '';
+}
+
+function render(registrations, toolName, props) {
+  const entry = registrations.get(toolName);
+  assert.ok(entry, 'no card registered for ' + toolName);
+  const disclosure = { expanded: true, toggle() {} };
+  return entry.view({ toolName, cwd: 'E:/demo', useDisclosure: () => disclosure, ...props });
+}
+
+test('config/tools.json covers every dsh-ops file tool and JumpServer command', () => {
+  const tools = loadMap();
+  for (const name of EXPECTED_OPS_FILE_TOOLS) {
+    assert.ok(tools[name], 'missing mapping for ' + name);
+    assert.ok(['file-read', 'file-write'].includes(tools[name].kind), name + ' must be a file card');
+  }
+  assert.equal(tools.ops_bash.kind, 'shell');
+  for (const name of EXPECTED_MCP_COMMANDS) {
+    assert.ok(tools[name], 'missing mapping for ' + name);
+    assert.equal(tools[name].kind, 'mcp-shell');
+  }
+  const writes = ['ops_replace', 'ops_write_file', 'ops_edit_file', 'ops_copy', 'ops_move', 'ops_remove'];
+  for (const name of writes) assert.equal(tools[name].kind, 'file-write', name + ' must render as a write');
+  assert.equal(Object.keys(tools).length, EXPECTED_OPS_FILE_TOOLS.length + EXPECTED_MCP_COMMANDS.length + 1);
+});
+
+test('client bundle registers one keyed toolview per mapped tool', () => {
+  const tools = loadMap();
+  const { plugin, injections, registrations } = loadPlugin();
+  assert.equal(plugin.name, 'dsh-shell-terminal-card');
+  assert.deepEqual(Array.from(plugin.inject), ['slots']);
+  assert.equal(injections.length, Object.keys(tools).length);
+  for (const slotName of injections) assert.equal(slotName, 'tool.call.toolview');
+  assert.deepEqual([...registrations.keys()].sort(), Object.keys(tools).sort());
+  for (const [key, entry] of registrations) {
+    assert.equal(entry.spec.name, 'tool.call.toolview');
+    assert.equal(entry.spec.key, key);
+    assert.equal(typeof entry.view, 'function');
+  }
+});
+
+test('ops_bash result renders command, output and exit code', () => {
+  const { registrations } = loadPlugin();
+  const element = render(registrations, 'ops_bash', {
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      call: { name: 'ops_bash', argsRaw: JSON.stringify({ command: 'echo hi', description: 'Say hi' }) },
+      content: [{ type: 'text', text: 'hi\nBASH_VERSION=5.3.20\n[exit code: 0]' }],
+      isError: false
+    }
+  });
+  const text = textOf(element);
+  assert.match(text, /Bash/);
+  assert.match(text, /\$ echo hi/);
+  assert.match(text, /BASH_VERSION=5\.3\.20/);
+  assert.match(text, /exit 0/);
+  assert.ok(!text.includes('[exit code: 0]'), 'exit marker must be stripped from the output body');
+});
+
+test('non-zero exit code and failure state are surfaced', () => {
+  const { registrations } = loadPlugin();
+  const text = textOf(render(registrations, 'ops_bash', {
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      call: { name: 'ops_bash', argsRaw: JSON.stringify({ command: 'false' }) },
+      content: [{ type: 'text', text: 'boom\n[exit code: 3]' }],
+      isError: false
+    }
+  }));
+  assert.match(text, /exit 3/);
+  assert.match(text, /Failed/);
+  assert.match(text, /boom/);
+});
+
+test('interrupted calls render as cancelled', () => {
+  const { registrations } = loadPlugin();
+  const text = textOf(render(registrations, 'ops_bash', {
+    phase: 'result',
+    block: { kind: 'tool-result', call: { name: 'ops_bash', argsRaw: '{"command":"sleep 99"}' }, content: [], error: { name: 'InterruptError', code: 'interrupted' } }
+  }));
+  assert.match(text, /Cancelled/);
+  assert.match(text, /sleep 99/);
+});
+
+test('file write cards show the path and pending state before a result', () => {
+  const { registrations } = loadPlugin();
+  const text = textOf(render(registrations, 'ops_write_file', {
+    phase: 'start',
+    block: { phase: 'start', argsRaw: JSON.stringify({ path: 'docs/README.md', content: '# hello' }) }
+  }));
+  assert.match(text, /Write file/);
+  assert.match(text, /docs\/README\.md/);
+  assert.match(text, /Running/);
+});
+
+test('file read cards accept the files array form', () => {
+  const { registrations } = loadPlugin();
+  const text = textOf(render(registrations, 'ops_read_files', {
+    phase: 'start',
+    block: { phase: 'start', argsRaw: JSON.stringify({ files: [{ path: 'a.txt' }, { path: 'b.txt' }] }) }
+  }));
+  assert.match(text, /Read files/);
+  assert.match(text, /a\.txt/);
+});
+
+test('jumpserver command cards show targets and the command', () => {
+  const { registrations } = loadPlugin();
+  const text = textOf(render(registrations, 'mcp__jumpserver-prod__execute_command', {
+    phase: 'start',
+    block: { phase: 'start', argsRaw: JSON.stringify({ ips: ['10.0.0.1', '10.0.0.2'], command: 'uptime' }) }
+  }));
+  assert.match(text, /MCP · JumpServer Prod/);
+  assert.match(text, /\$ uptime/);
+  assert.match(text, /10\.0\.0\.1, 10\.0\.0\.2/);
+});
