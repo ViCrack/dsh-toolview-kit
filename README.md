@@ -94,6 +94,7 @@ dsh plugin --profile desktop add dsh-shell-terminal-card
 ```bash
 npm run build     # src/client-template.js + config/tools.json → lib/client.js
 npm test          # 构建 + 8 个用例：映射覆盖、loader 形状、20 个 key 注册、渲染
+npm run verify    # 检查本机 desktop profile 的依赖、bundle 和 junction
 ```
 
 测试不需要 DSH 运行时：用 `node:vm` 模拟 `window.__ModuleLoader__`，用一个极小的 React stub 渲染并断言卡片文本。

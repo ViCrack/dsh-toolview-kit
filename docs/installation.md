@@ -18,6 +18,14 @@ dsh plugin --profile desktop add file:////path/to/dsh-toolview-kit
 
 DSH 会同时写入 `dependencies` 与 `dsh.profile.bundles`，并执行一次安装。完成后重开 DSH Desktop。
 
+在源码 checkout 中可用以下命令验证当前 `desktop` profile 的接入状态：
+
+```bash
+npm run verify
+```
+
+它会检查 profile 登记、`node_modules` junction 的真实目标、客户端 bundle、patch 文件和工具映射；不会删除或修改 profile。
+
 ### 2. 手工登记
 
 编辑 `~/.dsh/profiles/<profile>/package.json`：

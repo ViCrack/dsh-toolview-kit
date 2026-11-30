@@ -1,6 +1,6 @@
 {
   "name": "dsh-shell-terminal-card",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Data-driven readable tool cards for DSH shell, file, and JumpServer MCP calls.",
   "type": "module",
   "main": "./lib/index.js",
@@ -25,6 +25,7 @@
     "build": "node scripts/build.mjs",
     "check": "node --check lib/index.js && node --check lib/client.js",
     "test": "node scripts/build.mjs && node --test test/*.test.mjs",
+    "verify": "node scripts/verify-install.mjs",
     "prepack": "npm run test"
   },
   "engines": {
@@ -37,7 +38,7 @@
   "dsh": {
     "id": "dsh-shell-terminal-card",
     "name": "DSH Shell Terminal Cards",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
