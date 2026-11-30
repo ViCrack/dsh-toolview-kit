@@ -23,7 +23,7 @@ const REQUIRED_KEYS = {
 };
 
 function fail(message) {
-  console.error('[dsh-shell-terminal-card] build failed: ' + message);
+  console.error('[dsh-toolview-kit] build failed: ' + message);
   process.exit(1);
 }
 
@@ -79,4 +79,4 @@ const target = join(root, 'lib/client.js');
 mkdirSync(dirname(target), { recursive: true });
 writeFileSync(target, output, 'utf8');
 execFileSync(process.execPath, ['--check', target], { stdio: 'inherit' });
-console.log('[dsh-shell-terminal-card] built ' + target + ' with ' + Object.keys(tools).length + ' tool view(s)');
+console.log('[dsh-toolview-kit] built ' + target + ' with ' + Object.keys(tools).length + ' tool view(s)');

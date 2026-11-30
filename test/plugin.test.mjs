@@ -73,7 +73,7 @@ function loadPlugin() {
   vm.createContext(context);
   vm.runInContext(readFileSync(clientPath, 'utf8'), context, { filename: 'lib/client.js' });
   assert.ok(captured, 'client.js must call window.__ModuleLoader__.load');
-  assert.equal(captured.id, 'dsh-shell-terminal-card', 'loader id must equal the package name');
+  assert.equal(captured.id, 'dsh-toolview-kit', 'loader id must equal the package name');
 
   const plugin = captured.factory((specifier) => {
     if (specifier === 'react') return createReactStub();
@@ -133,7 +133,7 @@ test('config/tools.json covers every dsh-ops file tool and JumpServer command', 
 test('client bundle registers one keyed toolview per mapped tool', () => {
   const tools = loadMap();
   const { plugin, injections, registrations } = loadPlugin();
-  assert.equal(plugin.name, 'dsh-shell-terminal-card');
+  assert.equal(plugin.name, 'dsh-toolview-kit');
   assert.deepEqual(Array.from(plugin.inject), ['slots']);
   assert.equal(injections.length, Object.keys(tools).length);
   for (const slotName of injections) assert.equal(slotName, 'tool.call.toolview');
@@ -201,6 +201,31 @@ test('file write cards show the path and pending state before a result', () => {
   assert.match(text, /Running/);
 });
 
+test('file edit cards render a themed readable diff and revision guard', () => {
+  const { registrations } = loadPlugin();
+  const text = textOf(render(registrations, 'ops_edit_file', {
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      call: {
+        name: 'ops_edit_file',
+        argsRaw: JSON.stringify({
+          path: 'src/index.js',
+          edits: [{ oldText: 'old line', newText: 'new line' }],
+          expectedRevision: 'abc123'
+        })
+      },
+      content: [{ type: 'text', text: 'updated' }],
+      isError: false
+    }
+  }));
+  assert.match(text, /Diff/);
+  assert.match(text, /@@ edit 1 @@/);
+  assert.match(text, /- old line/);
+  assert.ok(text.includes('+ new line'), 'added line must keep its + prefix');
+  assert.match(text, /Expected revision: abc123/);
+});
+
 test('file read cards accept the files array form', () => {
   const { registrations } = loadPlugin();
   const text = textOf(render(registrations, 'ops_read_files', {
@@ -220,4 +245,97 @@ test('jumpserver command cards show targets and the command', () => {
   assert.match(text, /MCP · JumpServer Prod/);
   assert.match(text, /\$ uptime/);
   assert.match(text, /10\.0\.0\.1, 10\.0\.0\.2/);
+});
+
+test('jumpserver receipts are unwrapped into readable output', () => {
+  const { registrations } = loadPlugin();
+  const receipt = {
+    ok: true,
+    state: 'succeeded',
+    job_id: 'job-9f21',
+    out: 'nwhm-ztn-devops-nginx01-pro | CHANGED | rc=0 >>\n3.10.0-957.el7.x86_64\nup 1538 days',
+    results: [
+      {
+        ip: '10.192.150.10',
+        ok: true,
+        out: 'nwhm-ztn-devops-nginx01-pro | CHANGED | rc=0 >>\n3.10.0-957.el7.x86_64\nup 1538 days'
+      }
+    ]
+  };
+  const text = textOf(render(registrations, 'mcp__jumpserver-prod__execute_command', {
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      call: {
+        name: 'mcp__jumpserver-prod__execute_command',
+        argsRaw: JSON.stringify({ ips: ['10.192.150.10'], command: 'hostname; uname -r; uptime' })
+      },
+      content: [{ type: 'text', text: JSON.stringify(receipt) }],
+      isError: false
+    }
+  }));
+  assert.match(text, /3\.10\.0-957\.el7\.x86_64/);
+  assert.match(text, /up 1538 days/);
+  assert.match(text, /job-9f21/);
+  assert.match(text, /succeeded/);
+  assert.ok(!text.includes('"job_id"'), 'the receipt object must not be printed as JSON');
+  assert.ok(!text.includes('CHANGED | rc=0 >>'), 'the Ansible banner line must be stripped');
+});
+
+test('multi-host jumpserver receipts get one section per asset', () => {
+  const { registrations } = loadPlugin();
+  const receipt = {
+    ok: false,
+    results: [
+      { ip: '10.0.0.1', ok: true, out: 'node-a | CHANGED | rc=0 >>\nSSD 12%' },
+      { ip: '10.0.0.2', ok: false, out: 'node-b | FAILED | rc=2 >>\nno such file' }
+    ]
+  };
+  const text = textOf(render(registrations, 'mcp__jumpserver-prod__execute_command', {
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      call: { name: 'mcp__jumpserver-prod__execute_command', argsRaw: JSON.stringify({ ips: ['10.0.0.1', '10.0.0.2'], command: 'df -h' }) },
+      content: [{ type: 'text', text: JSON.stringify(receipt) }],
+      isError: false
+    }
+  }));
+  assert.match(text, /10\.0\.0\.1/);
+  assert.match(text, /10\.0\.0\.2/);
+  assert.match(text, /SSD 12%/);
+  assert.match(text, /no such file/);
+  assert.match(text, /exit 2/);
+  assert.match(text, /Failed/);
+  assert.ok(!text.includes('node-a | CHANGED'), 'per-host banners must be stripped');
+});
+
+test('ordinary shell objects remain readable JSON instead of being treated as receipts', () => {
+  const { registrations } = loadPlugin();
+  const text = textOf(render(registrations, 'ops_bash', {
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      call: { name: 'ops_bash', argsRaw: '{"command":"printf object"}' },
+      content: [{ type: 'text', text: JSON.stringify({ ok: true, state: 'ready', value: 'kept' }) }],
+      isError: false
+    }
+  }));
+  assert.match(text, /"value"/);
+  assert.match(text, /kept/);
+  assert.doesNotMatch(text, /Job:/);
+});
+
+test('card colors come from host theme tokens, not hardcoded light values', () => {
+  const bundle = readFileSync(clientPath, 'utf8');
+  for (const token of [
+    '--dsw-alias-label-secondary',
+    '--dsw-alias-label-caption',
+    '--dsw-alias-markdown-code-block',
+    '--dsw-alias-border-l1',
+    '--dsw-alias-state-error-primary',
+    '--dsw-alias-state-success-primary'
+  ]) {
+    assert.ok(bundle.includes(token), 'card must read host token ' + token);
+  }
+  assert.ok(!/#f8fafc|#172033|#637083/i.test(bundle), 'no hardcoded light surfaces or text colors');
 });

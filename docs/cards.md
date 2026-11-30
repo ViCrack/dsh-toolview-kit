@@ -25,7 +25,24 @@ DSH 把一次工具调用分成三个阶段交给视图组件：`preparing` → 
 - `block.args` 是惰性对象，不能直接 `JSON.parse`；一律读 `argsRaw`。
 - `result` 阶段的 `block.call` 可能为 `null`，此时只显示输出。
 - 输出既可能是 `{ type: 'text', text }` 数组，也可能是纯字符串或对象；解析器逐层取 `text` / `output` / `content` / `result` / `json`。
-- 退出码优先取结构化字段 `exitCode`，否则从正文尾部的 `[exit code: N]` 提取，并在展示前剥离该标记。
+- JumpServer MCP 的对象回执会识别 `ok`、`state`、`job_id`、`out` 和 `results[]`：输出只展示每个资产的 `out`，保留资产 IP、作业号和状态；`host | CHANGED | rc=N >>` / `host | FAILED | rc=N >>` 包头会被移除，`rc` 转成退出码。
+- 退出码优先取结构化字段 `exitCode`，其次取 JumpServer 每个结果的 `rc`，最后从正文尾部的 `[exit code: N]` 提取，并在展示前剥离该标记。
+
+## 文件写入 Diff
+
+对 `ops_edit_file`、`ops_replace`、`ops_write_file` 等 `file-write` 工具，卡片会优先展示自绘 Diff：删除行用危险色、增加行用成功色、`@@ edit N @@` 用次要文字色，并展示 `expectedRevision` 供 CAS 排障。它不替代执行器的原子校验，也不修改请求参数。
+
+Windows 下 `ops_edit_file` 由 dsh-ops 宿主执行时可能保留目标文件原 `mtime`。这属于执行层行为，toolview 无法修复；编辑后若依赖时间戳或 Git stat，需显式 `touch` 目标文件。
+
+## 主题令牌
+
+卡片使用宿主 `dsh-client-ui-theme` 的 `--dsw-alias-*` 令牌，而不是插件自造的 `--dsh-*` 变量：
+
+- 文本：`--dsw-alias-label-primary/secondary/tertiary/caption`
+- 面与边框：`--dsw-alias-bg-layer-2`（卡片面）、`--dsw-alias-markdown-code-block(-banner)`、`--dsw-alias-border-l1/l2/l4`
+- 状态：`--dsw-alias-state-success-primary`、`--dsw-alias-state-error-primary`、`--dsw-alias-state-warn-label`、`--dsw-alias-state-business-primary`
+
+这些值由宿主按浅色 / 深色写到 `body`，皮肤插件也覆盖同一层令牌，因此卡片会随皮肤变化。旧宿主没有令牌时只继承周围颜色，不使用固定白色背景。
 
 ## 状态判定
 
@@ -42,7 +59,7 @@ DSH 把一次工具调用分成三个阶段交给视图组件：`preparing` → 
 1. 在 `config/tools.json` 的 `tools` 里加一项，key 必须是线上工具名。
 2. 选 `kind`，补 `commandKeys` / `pathKeys` / `queryKeys` / `targetKeys`。
 3. `npm run build && npm test`。
-4. 重开 DSH Desktop。
+4. 重开 DSH Desktop；主题令牌在宿主启动时注入，旧会话不会热替换客户端 bundle。
 
 若新工具的参数结构特殊（例如一次操作多个目标），优先通过 `pathKeys` 的数组值或 `targetKeys` 复用现有渲染，不必新增组件。
 

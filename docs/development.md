@@ -3,13 +3,13 @@
 ## 结构
 
 ```
-dsh-shell-terminal-card/
+dsh-toolview-kit/
 ├── config/tools.json        # 唯一数据源：工具名 → 卡片族
 ├── src/client-template.js   # 手写模板，含 __TOOL_MAP_JSON__ 占位符
 ├── scripts/build.mjs        # 校验映射 + 内联 + 产出 lib/client.js + 语法检查
 ├── lib/index.js             # 宿主半：空实现
 ├── lib/client.js            # 构建产物（勿手改）
-├── test/plugin.test.mjs     # 8 个用例
+├── test/plugin.test.mjs     # 13 个用例
 └── docs/                    # 安装、卡片说明
 ```
 
@@ -38,7 +38,7 @@ function register(ctx, key) {
 1. **映射覆盖**：断言 15 个 `ops_*` 文件工具、`ops_bash`、4 个 JumpServer 命令都在表里，且写操作归到 `file-write`。
 2. **loader 形状**：`vm` 里跑 `lib/client.js`，断言调用 `load`、`id` 等于包名、`require('react')` 可解析。
 3. **注册**：用假 `ctx.slots` 收集注册，断言 20 个 key 与映射表一一对应。
-4. **渲染**：极小 React stub（`createElement` + `useState`）直接调用视图，把元素树拍平成文本，断言命令、输出、退出码、路径、目标资产、取消态。
+4. **渲染**：极小 React stub（`createElement` + `useState`）直接调用视图，把元素树拍平成文本，断言命令、输出、退出码、路径、目标资产、取消态与 file-write Diff。
 
 新增交互（例如折叠记忆）时，优先给 stub 加能力，而不是把组件改成不可测的副作用代码。
 
@@ -49,4 +49,4 @@ function register(ctx, key) {
 - [ ] `version` 与 `package.json` 的 `dsh.version` 同步
 - [ ] `repository` 指向真实仓库
 - [ ] `git tag vX.Y.Z` 并推送
-- [ ] npm 公开发布前确认包名可用（`npm view dsh-shell-terminal-card`）
+- [ ] npm 公开发布前确认包名可用（`npm view dsh-toolview-kit`）

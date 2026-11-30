@@ -31,13 +31,13 @@ if (!existsSync(profileJsonPath)) {
   process.exit(1);
 }
 const profileJson = JSON.parse(readFileSync(profileJsonPath, 'utf8'));
-const dependency = profileJson.dependencies && profileJson.dependencies['dsh-shell-terminal-card'];
+const dependency = profileJson.dependencies && profileJson.dependencies['dsh-toolview-kit'];
 const bundles = (profileJson.dsh && profileJson.dsh.profile && profileJson.dsh.profile.bundles) || [];
 
-check('profile lists dsh-shell-terminal-card in dependencies', Boolean(dependency), String(dependency));
-check('profile loads dsh-shell-terminal-card as a bundle', bundles.includes('dsh-shell-terminal-card'));
+check('profile lists dsh-toolview-kit in dependencies', Boolean(dependency), String(dependency));
+check('profile loads dsh-toolview-kit as a bundle', bundles.includes('dsh-toolview-kit'));
 
-const entry = join(profileRoot, 'node_modules', 'dsh-shell-terminal-card');
+const entry = join(profileRoot, 'node_modules', 'dsh-toolview-kit');
 check('node_modules entry exists', existsSync(entry), entry);
 if (existsSync(entry)) {
   const resolved = realpathSync(entry);

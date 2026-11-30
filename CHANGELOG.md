@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0 - 2026-11-30
+
+- Renamed the package and repository to `dsh-toolview-kit` for shell, file, and MCP cards.
+- Added a readable themed Diff card for `ops_edit_file` and other `file-write` tools.
+- Added `expectedRevision` metadata and documented the Windows `mtime` limitation of `ops_edit_file`.
+
+## 0.2.0 - 2026-11-30
+
+- Rendered JumpServer MCP receipts as readable host output instead of raw JSON.
+- Added per-host output, job/state metadata, and exit-code extraction for remote command results.
+- Switched card surfaces, borders, text, status colors, and code font to DSH `--dsw-*` theme tokens so dark skins apply automatically.
+- Added regression coverage for single-host and multi-host JumpServer receipts and host theme token usage.
+
 ## 0.1.1 - 2026-11-30
 
 - Added `npm run verify` for profile dependency, bundle, junction, and payload checks.

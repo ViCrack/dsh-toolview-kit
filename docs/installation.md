@@ -13,7 +13,7 @@
 ### 1. 插件命令（推荐）
 
 ```bash
-dsh plugin --profile desktop add file:////path/to/dsh-toolview-kit
+dsh plugin --profile desktop add file:///path/to/dsh-toolview-kit
 ```
 
 DSH 会同时写入 `dependencies` 与 `dsh.profile.bundles`，并执行一次安装。完成后重开 DSH Desktop。
@@ -33,11 +33,11 @@ npm run verify
 ```json
 {
   "dependencies": {
-    "dsh-shell-terminal-card": "file:../../plugins/dsh-shell-terminal-card"
+    "dsh-toolview-kit": "file:../../plugins/dsh-toolview-kit"
   },
   "dsh": {
     "profile": {
-      "bundles": ["dsh-shell-terminal-card"]
+      "bundles": ["dsh-toolview-kit"]
     }
   }
 }
@@ -48,7 +48,7 @@ npm run verify
 ### 3. 源码目录 + junction（不跑包管理器时）
 
 ```cmd
-mklink /J "%USERPROFILE%\.dsh\profiles\desktop\node_modules\dsh-shell-terminal-card" "/path/to/dsh-toolview-kit"
+mklink /J "%USERPROFILE%\.dsh\profiles\desktop\node_modules\dsh-toolview-kit" "C:\path\to\dsh-toolview-kit"
 ```
 
 junction 不需要管理员权限，也不会改动 lockfile。
@@ -62,16 +62,16 @@ junction 不需要管理员权限，也不会改动 lockfile。
 ## 回滚
 
 ```bash
-# 1. 从 bundles 与 dependencies 中删掉 dsh-shell-terminal-card
+# 1. 从 bundles 与 dependencies 中删掉 dsh-toolview-kit
 # 2. 删除 node_modules 里的入口
-rm "%USERPROFILE%\.dsh\profiles\desktop\node_modules\dsh-shell-terminal-card"
+rm "%USERPROFILE%\.dsh\profiles\desktop\node_modules\dsh-toolview-kit"
 # 3. 重开 DSH Desktop
 ```
 
 若是 junction，用 `rmdir`（不要用 `rmdir /s`，避免删到源码目录）：
 
 ```cmd
-rmdir "%USERPROFILE%\.dsh\profiles\desktop\node_modules\dsh-shell-terminal-card"
+rmdir "%USERPROFILE%\.dsh\profiles\desktop\node_modules\dsh-toolview-kit"
 ```
 
 ## 故障排查
@@ -81,7 +81,7 @@ rmdir "%USERPROFILE%\.dsh\profiles\desktop\node_modules\dsh-shell-terminal-card"
 | 卡片仍是 JSON | 包没被加载，或 key 与工具名不一致 | 确认 `dsh.profile.bundles` 有条目；比对 `config/tools.json` 的 key 与线上工具名 |
 | 控制台出现 `failed to register` | 客户端 bundle 抛错 | 跑 `npm test`，再 `node --check lib/client.js` |
 | 只有部分工具变卡片 | 该工具名不在映射表 | 在 `config/tools.json` 加一行，`npm run build`，重开 DSH |
-| 卡片样式发灰 / 对比度低 | 宿主主题未提供对应 CSS 变量 | 变量缺失时回落到内置浅色值，属预期；可在主题里补 `--dsh-surface` 等变量 |
+| 卡片样式发灰 / 对比度低 | 宿主未提供对应 `--dsw-*` 主题令牌，或旧会话没有重新加载 bundle | 重开 DSH Desktop；检查主题插件是否覆盖宿主 `--dsw-*` 令牌 |
 
 ## 升级
 
