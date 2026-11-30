@@ -1,4 +1,4 @@
-# dsh-shell-terminal-card
+# dsh-toolview-kit
 
 给 DeepSeek Harness（DSH）补上**可读的工具卡片**：`ops_bash` 的命令、`dsh-ops` 的文件读写、JumpServer MCP 的远程执行，不再是展开的 JSON。
 
@@ -10,8 +10,8 @@
 │ Command                                            [ Copy ]  │
 │ $ npm run test                                               │
 │ Output                                             [ Copy ]  │
-│ # tests 8                                                     │
-│ # pass 8                                                      │
+│ # tests 12                                                    │
+│ # pass 12                                                     │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -35,31 +35,43 @@ DSH 的对话界面按**工具名**挑选卡片视图：`bash`、`read`、`grep`
 - **折叠行**：状态点（运行中 / 成功 / 失败 / 取消）、卡片标题、命令首行或目标路径、MCP 的目标资产、非零退出码胶囊。
 - **展开后**：命令块（等宽字体、软换行、一键复制）、输出块（限高滚动、一键复制）、路径 / 查询条件 / 写入内容、CWD 与状态。
 - 退出码取自结果尾部的 `[exit code: N]` 标记，展示时从正文里剥离；`interrupted` 结果单独标注为取消。
-- 样式全部走 DSH 的 CSS 变量（`--dsh-surface`、`--dsh-border-subtle` 等）并带浅色兜底，深色主题下同样可读。
+- **JumpServer 回执会先拆成文本**：MCP 返回的是 `{ok, state, job_id, out, results[]}` 这类作业回执，直接渲染就是一段 JSON。卡片会取出 `results[].ip` / `out`、`state`、`job_id`，把 `host | CHANGED | rc=0 >>` 这类 Ansible 包头换成小标题并折成 `exit N`，多台资产各占一段。
+- **颜色全部走宿主主题令牌**（`--dsw-*`），不写死浅色，见下节。
+
+## 主题与皮肤
+
+卡片不自己定义配色，只读 DSH 的主题令牌：`--dsw-alias-bg-layer-2`（卡片面）、`--dsw-alias-markdown-code-block(-banner)`（代码区）、`--dsw-alias-label-primary/secondary/tertiary/caption`、`--dsw-alias-border-l1/l2/l4`、`--dsw-alias-state-success/error/warn/business-primary`、`--ds-font-family-code`。
+
+宿主在 `body`（浅色）与 `body[data-ds-dark-theme]`（深色）上分别给出这些值，皮肤插件（例如 `dsh-bloom-theme`）覆盖的也是**同一批名字**（它同时通过 `ctx.theme.overrideTokens` 把它们写成 `body` 行内变量）。所以装上/切换皮肤后，卡片会自动跟着变色，无需任何插件间联动。
+
+兜底值刻意选 `inherit` / `transparent` 而不是固定色：即便宿主一个令牌都没定义，卡片也只会继承周围文字与底色，不会在深色会话里刷出一块白板。
+
+- **`ops_edit_file` 的 Diff**：它不是 DSH 内置的 `edit`，不会自动进入官方 diff 视图。插件会读取 `edits[].oldText` / `newText`（并兼容 `old_string` / `new_string`）绘制逐行 Diff，同时展示 `expectedRevision`。
+- **时间戳注意**：Windows 下 `ops_edit_file` 可能保留目标文件原来的 `mtime`，内容已变但时间不变属于 dsh-ops 宿主侧行为；编辑后需显式 `touch` 再依赖 mtime 做增量扫描或 Git 状态判断。
 
 ## 安装
 
 ### 方式一：从本地路径安装（开发中）
 
 ```bash
-dsh plugin --profile desktop add file:////path/to/dsh-toolview-kit
+dsh plugin --profile desktop add file:///path/to/dsh-toolview-kit
 ```
 
 或用 profile 的 `package.json` 手工登记（`dependencies` 与 `dsh.profile.bundles` 两处都要有）：
 
 ```json
 {
-  "dependencies": { "dsh-shell-terminal-card": "file:////path/to/dsh-toolview-kit" },
-  "dsh": { "profile": { "bundles": ["dsh-shell-terminal-card"] } }
+  "dependencies": { "dsh-toolview-kit": "file:///path/to/dsh-toolview-kit" },
+  "dsh": { "profile": { "bundles": ["dsh-toolview-kit"] } }
 }
 ```
 
-然后重开 DSH Desktop。若你像本机一样用 junction 指向源码目录，注意 `profiles/desktop/node_modules/dsh-shell-terminal-card` 必须指向**本仓库**，而不是旧的原型目录。
+然后重开 DSH Desktop。若你像本机一样用 junction 指向源码目录，注意 `profiles/desktop/node_modules/dsh-toolview-kit` 必须指向**本仓库**，而不是旧的原型目录。
 
 ### 方式二：从 npm 安装（发布后）
 
 ```bash
-dsh plugin --profile desktop add dsh-shell-terminal-card
+dsh plugin --profile desktop add dsh-toolview-kit
 ```
 
 ## 配置
@@ -93,7 +105,7 @@ dsh plugin --profile desktop add dsh-shell-terminal-card
 
 ```bash
 npm run build     # src/client-template.js + config/tools.json → lib/client.js
-npm test          # 构建 + 8 个用例：映射覆盖、loader 形状、20 个 key 注册、渲染
+npm test          # 构建 + 13 个用例：映射覆盖、loader 形状、20 个 key 注册、渲染、Diff、回执拆解、主题令牌
 npm run verify    # 检查本机 desktop profile 的依赖、bundle 和 junction
 ```
 

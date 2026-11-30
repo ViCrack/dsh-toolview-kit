@@ -1,6 +1,6 @@
 {
-  "name": "dsh-shell-terminal-card",
-  "version": "0.1.1",
+  "name": "dsh-toolview-kit",
+  "version": "0.3.0",
   "description": "Data-driven readable tool cards for DSH shell, file, and JumpServer MCP calls.",
   "type": "module",
   "main": "./lib/index.js",
@@ -36,9 +36,9 @@
     "@deepseek-ai/cordis": ">=4.0.0"
   },
   "dsh": {
-    "id": "dsh-shell-terminal-card",
-    "name": "DSH Shell Terminal Cards",
-    "version": "0.1.1",
+    "id": "dsh-toolview-kit",
+    "name": "DSH Toolview Kit",
+    "version": "0.3.0",
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
@@ -50,10 +50,10 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ViCrack/dsh-shell-terminal-card.git"
+    "url": "https://github.com/ViCrack/dsh-toolview-kit.git"
   },
   "bugs": {
-    "url": "https://github.com/ViCrack/dsh-shell-terminal-card/issues"
+    "url": "https://github.com/ViCrack/dsh-toolview-kit/issues"
   },
   "keywords": [
     "deepseek-harness",

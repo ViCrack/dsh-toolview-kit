@@ -2,28 +2,48 @@
 (() => {
   try {
     window.__ModuleLoader__.load({
-      id: 'dsh-shell-terminal-card',
+      id: 'dsh-toolview-kit',
       factory: (require) => {
         const React = require('react');
         const TOOL_MAP = __TOOL_MAP_JSON__;
         const h = React.createElement;
         const TOOLVIEW_NAME = 'tool.call.toolview';
-        const MODULE_NAME = 'dsh-shell-terminal-card';
+        const MODULE_NAME = 'dsh-toolview-kit';
         const MAX_OUTPUT_CHARS = 24000;
         const MAX_SUMMARY_CHARS = 180;
         const EXIT_CODE_RE = /\[exit code:\s*(-?\d+)\]\s*$/i;
+        const RECEIPT_HEADER_RE = /^\s*(\S+)\s*\|\s*([A-Z_]+)\s*\|\s*rc=(-?\d+)\s*>>\s*$/;
+        const JSON_OBJECT_RE = /^\s*[{[]/;
 
-        const COLORS = {
-          border: 'var(--dsh-border-subtle, rgba(128, 138, 155, 0.28))',
-          surface: 'var(--dsh-surface-elevated, var(--dsh-surface, #f8fafc))',
-          surfaceMuted: 'var(--dsh-surface-muted, rgba(127, 139, 158, 0.10))',
-          text: 'var(--dsh-text-primary, #172033)',
-          muted: 'var(--dsh-text-secondary, #637083)',
-          code: 'var(--dsh-code-background, rgba(15, 23, 42, 0.08))',
-          accent: 'var(--dsh-accent, #2563eb)',
-          success: 'var(--dsh-success, #198754)',
-          danger: 'var(--dsh-danger, #c24141)',
-          warning: 'var(--dsh-warning, #b7791f)'
+        /*
+         * Host theme tokens, read straight off `dsh-client-ui-theme`
+         * (design-platform.css defines them on `body` for light and on
+         * `body[data-ds-dark-theme]` for dark). Skin plugins such as
+         * dsh-bloom-theme override these very names, so a card built on them
+         * follows the active skin with no per-theme code here.
+         *
+         * Fallbacks are deliberately neutral — `inherit` / `transparent` — so
+         * a host that defines none of them still yields text and surfaces that
+         * belong to the page instead of a light card on a dark conversation.
+         */
+        const T = {
+          text: 'var(--dsw-alias-label-primary, inherit)',
+          secondary: 'var(--dsw-alias-label-secondary, inherit)',
+          tertiary: 'var(--dsw-alias-label-tertiary, inherit)',
+          caption: 'var(--dsw-alias-label-caption, var(--dsw-alias-label-tertiary, inherit))',
+          border: 'var(--dsw-alias-border-l1, rgba(128, 138, 155, 0.22))',
+          borderStrong: 'var(--dsw-alias-border-l2, rgba(128, 138, 155, 0.28))',
+          hairline: 'var(--dsw-alias-border-l4, rgba(128, 138, 155, 0.42))',
+          surface: 'var(--dsw-alias-bg-layer-2, var(--dsw-alias-markdown-code-block, rgba(127, 139, 158, 0.10)))',
+          codeSurface: 'var(--dsw-alias-markdown-code-block, transparent)',
+          surfaceStrong: 'var(--dsw-alias-markdown-code-block-banner, rgba(127, 139, 158, 0.16))',
+          success: 'var(--dsw-alias-state-success-primary, #3f9f6f)',
+          danger: 'var(--dsw-alias-state-error-primary, #d1524d)',
+          warn: 'var(--dsw-alias-state-warn-label, #b7791f)',
+          accent: 'var(--dsw-alias-state-business-primary, #4f7cf5)',
+          mono: "var(--ds-font-family-code, ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace)",
+          radius: 'var(--dsw-radius-lg, 12px)',
+          radiusSm: 'var(--dsw-radius-sm, 8px)'
         };
 
         function safeText(value) {
@@ -75,27 +95,28 @@
           return {};
         }
 
+        /** Turns any content payload (content blocks, strings, objects) into text. */
         function contentText(value, depth) {
           if (value === null || value === undefined) return '';
           if (depth > 6) return compactText(value, 4000);
           if (typeof value === 'string') return value;
           if (typeof value === 'number' || typeof value === 'boolean') return String(value);
           if (Array.isArray(value)) {
-            return value.map((item) => contentText(item, depth + 1)).filter(Boolean).join('\\n');
+            return value.map((item) => contentText(item, depth + 1)).filter(Boolean).join('\n');
           }
           if (typeof value === 'object') {
-            if (typeof value.text === 'string') return value.text;
             if (value.type === 'text' && value.text !== undefined) return safeText(value.text);
+            if (typeof value.text === 'string') return value.text;
             if (value.output !== undefined) return contentText(value.output, depth + 1);
             if (value.content !== undefined) return contentText(value.content, depth + 1);
             if (value.result !== undefined) return contentText(value.result, depth + 1);
             if (value.json !== undefined) return pretty(value.json);
-            return safeText(value);
+            return pretty(value);
           }
           return safeText(value);
         }
 
-        function resultText(block) {
+        function rawResultText(block) {
           if (!block) return '';
           const primary = block.output !== undefined ? block.output
             : block.content !== undefined ? block.content
@@ -106,31 +127,121 @@
           return text;
         }
 
+        function maybeJsonObject(text) {
+          if (typeof text !== 'string' || !JSON_OBJECT_RE.test(text)) return undefined;
+          try {
+            const parsed = JSON.parse(text);
+            return parsed && typeof parsed === 'object' ? parsed : undefined;
+          } catch {
+            return undefined;
+          }
+        }
+
+        /**
+         * JumpServer runs commands over Ansible, so every host chunk starts with
+         * `host | CHANGED | rc=0 >>`. That line is metadata, not output: keep the
+         * host and return code, drop the banner.
+         */
+        function splitChunk(text) {
+          const lines = String(text === undefined || text === null ? '' : text).split(/\r?\n/);
+          let host = '';
+          let code;
+          const body = [];
+          for (const line of lines) {
+            const match = RECEIPT_HEADER_RE.exec(line);
+            if (match) {
+              if (!host) host = match[1];
+              if (code === undefined) code = Number(match[3]);
+              continue;
+            }
+            body.push(line);
+          }
+          return { host, code, text: body.join('\n').replace(/^\s*\n+|\n+\s*$/g, '').trim() };
+        }
+
+        /**
+         * JumpServer MCP tools answer with a JSON receipt
+         * (`{ok, state, job_id, out, results: [{ip, ok, out}]}`) rather than a
+         * shell stream. Rendering that object verbatim is what made the card
+         * unreadable, so unwrap it into host sections plus a status line.
+         */
+        function receiptFrom(text) {
+          const value = maybeJsonObject(text);
+          if (!value || Array.isArray(value)) return null;
+          const shaped = ['out', 'results', 'state', 'job_id', 'task_id', 'ok'].some((key) => key in value);
+          if (!shaped) return null;
+
+          const hosts = [];
+          if (Array.isArray(value.results)) {
+            for (const item of value.results) {
+              if (!item || typeof item !== 'object') continue;
+              const chunk = splitChunk(safeText(item.out !== undefined ? item.out : item.output));
+              hosts.push({
+                host: safeText(item.ip || item.host || chunk.host || ''),
+                code: chunk.code !== undefined ? chunk.code : (item.ok === false ? 1 : undefined),
+                text: chunk.text
+              });
+            }
+          }
+          if (hosts.length === 0) {
+            const chunk = splitChunk(safeText(value.out !== undefined ? value.out : value.output));
+            hosts.push({ host: chunk.host, code: chunk.code, text: chunk.text });
+          }
+
+          const codes = hosts.map((entry) => entry.code).filter((code) => typeof code === 'number');
+          const exitCode = codes.length > 0 ? Math.max.apply(null, codes) : undefined;
+          const state = safeText(value.state || '');
+          const failed = value.ok === false || state === 'failed' || (exitCode !== undefined && exitCode !== 0);
+
+          return {
+            receipt: true,
+            output: hosts.map((entry) => entry.text).filter(Boolean).join('\n\n'),
+            exitCode,
+            hosts: hosts.filter((entry) => entry.text || entry.host),
+            job: safeText(value.job_id || value.task_id || ''),
+            state,
+            failed
+          };
+        }
+
         function parseExit(text, block) {
-          const direct = block && (block.exitCode ?? (block.result && block.result.exitCode));
+          const direct = block && (block.exitCode !== undefined ? block.exitCode : (block.result && block.result.exitCode));
           let exitCode = direct === undefined || direct === null || direct === '' ? undefined : Number(direct);
           let output = text || '';
           const match = output.match(EXIT_CODE_RE);
           if (match) {
             if (exitCode === undefined || Number.isNaN(exitCode)) exitCode = Number(match[1]);
-            output = output.slice(0, match.index).replace(/\\s+$/, '');
+            output = output.slice(0, match.index).replace(/\s+$/, '');
           }
           if (Number.isNaN(exitCode)) exitCode = undefined;
           return { output, exitCode };
+        }
+
+        function normalizeResult(block, config) {
+          const text = rawResultText(block);
+          const kind = config && config.kind;
+          // Only MCP tools answer with job receipts; a shell or file tool that
+          // happens to print an object with an `ok` key must stay verbatim.
+          const receipt = kind === 'mcp-shell' || kind === 'mcp' ? receiptFrom(text) : null;
+          if (receipt) return receipt;
+          const parsed = parseExit(text, block);
+          return { receipt: false, output: parsed.output, exitCode: parsed.exitCode, hosts: [], job: '', state: '', failed: false };
         }
 
         function toolNameOf(props, block) {
           return props.toolName || (block && block.call && block.call.name) || (block && block.name) || 'tool';
         }
 
-        function statusOf(props, block, exitCode) {
-          if (block && block.error && block.error.code === 'interrupted') return { key: 'cancelled', label: 'Cancelled', color: COLORS.warning };
-          if (props.phase === 'preparing') return { key: 'queued', label: 'Queued', color: COLORS.warning };
-          if (props.phase !== 'result') return { key: 'running', label: 'Running', color: COLORS.accent };
-          if ((block && block.isError) || (exitCode !== undefined && exitCode !== 0) || (block && block.error)) {
-            return { key: 'error', label: 'Failed', color: COLORS.danger };
-          }
-          return { key: 'done', label: 'Done', color: COLORS.success };
+        function statusOf(props, block, result) {
+          if (block && block.error && block.error.code === 'interrupted') return { key: 'cancelled', label: 'Cancelled', color: T.warn };
+          if (props.phase === 'preparing') return { key: 'queued', label: 'Queued', color: T.warn };
+          if (props.phase !== 'result') return { key: 'running', label: 'Running', color: T.accent };
+          const failed = Boolean(block && (block.isError || block.error))
+            || Boolean(result && result.failed)
+            || Boolean(result && result.exitCode !== undefined && result.exitCode !== 0);
+          return failed
+            ? { key: 'error', label: 'Failed', color: T.danger }
+            : { key: 'done', label: 'Done', color: T.success };
         }
 
         function labelOf(name, config) {
@@ -173,6 +284,34 @@
           return value === undefined ? '' : pretty(value);
         }
 
+        function presentValue(object, keys) {
+          for (const key of keys || []) {
+            if (object && Object.prototype.hasOwnProperty.call(object, key)
+              && object[key] !== undefined && object[key] !== null) {
+              return object[key];
+            }
+          }
+          return undefined;
+        }
+
+        function diffText(args) {
+          const edits = Array.isArray(args && args.edits) ? args.edits : [];
+          const pairs = edits.length > 0 ? edits : [args || {}];
+          const chunks = [];
+          for (let index = 0; index < pairs.length; index += 1) {
+            const pair = pairs[index] || {};
+            const oldValue = presentValue(pair, ['oldText', 'old_string', 'old']);
+            const newValue = presentValue(pair, ['newText', 'new_string', 'new']);
+            if (oldValue === undefined && newValue === undefined) continue;
+            const oldLines = (oldValue === undefined ? '' : pretty(oldValue)).split(/\r?\n/);
+            const newLines = (newValue === undefined ? '' : pretty(newValue)).split(/\r?\n/);
+            const removed = oldLines.map((line) => '- ' + line).join('\n');
+            const added = newLines.map((line) => '+ ' + line).join('\n');
+            chunks.push('@@ edit ' + (index + 1) + ' @@\n' + removed + '\n' + added);
+          }
+          return chunks.join('\n\n');
+        }
+
         function CopyButton({ value, label }) {
           const [copied, setCopied] = React.useState(false);
           const copy = async (event) => {
@@ -201,35 +340,43 @@
             onClick: copy,
             title: 'Copy ' + (label || 'text'),
             style: {
-              border: '1px solid ' + COLORS.border,
-              borderRadius: 5,
-              background: COLORS.surface,
-              color: COLORS.muted,
+              flex: 'none',
+              border: '0.5px solid ' + T.hairline,
+              borderRadius: 999,
+              background: 'transparent',
+              color: T.caption,
               fontSize: 11,
-              lineHeight: '18px',
-              padding: '1px 7px',
+              lineHeight: '16px',
+              padding: '0 7px',
               cursor: 'pointer'
             }
           }, copied ? 'Copied' : 'Copy');
         }
 
-        function CodeBlock({ title, value, maxHeight }) {
+        function Section({ title, value, maxHeight, copyable }) {
           if (!value) return null;
-          return h('section', { style: { marginTop: 10 } },
-            h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 5 } },
-              h('span', { style: { color: COLORS.muted, fontSize: 11, fontWeight: 600, letterSpacing: 0.2 } }, title),
-              h(CopyButton, { value, label: title.toLowerCase() })
+          return h('section', { style: { borderTop: '0.5px solid ' + T.borderStrong } },
+            h('div', {
+              style: {
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                padding: '7px 12px 0'
+              }
+            },
+              h('span', { style: { color: T.caption, fontSize: 11.5, letterSpacing: 0.1 } }, title),
+              copyable === false ? null : h(CopyButton, { value, label: title })
             ),
             h('pre', {
               style: {
                 margin: 0,
-                padding: '9px 10px',
-                borderRadius: 6,
-                background: COLORS.code,
-                color: COLORS.text,
-                fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace',
+                padding: '5px 12px 10px',
+                background: T.codeSurface,
+                color: T.secondary,
+                fontFamily: T.mono,
                 fontSize: 12,
-                lineHeight: 1.5,
+                lineHeight: 1.55,
                 whiteSpace: 'pre-wrap',
                 overflowWrap: 'anywhere',
                 overflow: 'auto',
@@ -239,11 +386,78 @@
           );
         }
 
+        function DiffSection({ value }) {
+          if (!value) return null;
+          const lines = String(value).split(String.fromCharCode(10));
+          return h('section', { style: { borderTop: '0.5px solid ' + T.borderStrong } },
+            h('div', {
+              style: {
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                padding: '7px 12px 0'
+              }
+            },
+              h('span', { style: { color: T.caption, fontSize: 11.5, letterSpacing: 0.1 } }, 'Diff'),
+              h(CopyButton, { value, label: 'diff' })
+            ),
+            h('div', {
+              style: {
+                padding: '5px 12px 10px',
+                background: T.codeSurface,
+                color: T.secondary,
+                fontFamily: T.mono,
+                fontSize: 12,
+                lineHeight: 1.55,
+                whiteSpace: 'pre-wrap',
+                overflowWrap: 'anywhere',
+                overflow: 'auto',
+                maxHeight: 360
+              }
+            }, lines.map((line, index) => {
+              const removed = line.indexOf('- ') === 0;
+              const added = line.indexOf('+ ') === 0;
+              const header = line.indexOf('@@') === 0;
+              const color = removed ? T.danger : added ? T.success : header ? T.caption : T.secondary;
+              const background = removed
+                ? 'color-mix(in srgb, ' + T.danger + ' 14%, transparent)'
+                : added
+                  ? 'color-mix(in srgb, ' + T.success + ' 14%, transparent)'
+                  : 'transparent';
+              return h('div', {
+                key: index,
+                style: { color, background, minHeight: 18, padding: '0 4px', borderRadius: 2 }
+              }, line || ' ');
+            }))
+          );
+        }
+
         function Meta({ label, value }) {
           if (!value) return null;
-          return h('span', { style: { color: COLORS.muted, fontSize: 11, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } },
-            label ? label + ': ' + compactText(value, 140) : compactText(value, 140));
+          return h('span', { style: { color: T.caption, fontSize: 11.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } },
+            label ? label + ': ' + compactText(value, 120) : compactText(value, 120));
         }
+
+        const ROW_STYLE = {
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          width: '100%',
+          minHeight: 26,
+          margin: 0,
+          padding: '2px 4px',
+          border: 0,
+          borderRadius: T.radiusSm,
+          background: 'transparent',
+          color: T.tertiary,
+          font: 'inherit',
+          fontSize: 13,
+          lineHeight: '20px',
+          textAlign: 'left',
+          cursor: 'pointer',
+          transition: 'color 100ms ease'
+        };
 
         function ToolCard(props) {
           const block = props.block || {};
@@ -252,75 +466,137 @@
           const config = TOOL_MAP[name] || { kind: name.indexOf('mcp__') === 0 ? 'mcp' : 'generic', label: name };
           const args = getArgs(block, phase);
           const [fallbackExpanded, setFallbackExpanded] = React.useState(false);
+          const [hovered, setHovered] = React.useState(false);
           const disclosure = typeof props.useDisclosure === 'function'
             ? props.useDisclosure()
             : { expanded: fallbackExpanded, toggle: () => setFallbackExpanded((value) => !value) };
           const expanded = Boolean(disclosure && disclosure.expanded);
           const toggle = disclosure && disclosure.toggle ? disclosure.toggle : () => setFallbackExpanded((value) => !value);
-          const parsed = parseExit(resultText(block), block);
-          const status = statusOf(props, block, parsed.exitCode);
+
+          const result = normalizeResult(block, config);
+          const status = statusOf(props, block, result);
           const command = commandText(args, config);
           const path = pathText(args, config);
           const query = queryText(args, config);
           const targets = targetKeysText(args, config);
           const payload = payloadText(args);
-          const output = parsed.output || (phase === 'result' ? 'No output' : 'Waiting for result…');
-          const primary = config.kind === 'shell' || config.kind === 'mcp-shell' ? command : path;
+          const diff = config.kind === 'file-write' ? diffText(args) : '';
+          const expectedRevision = config.kind === 'file-write'
+            ? firstValue(args, ['expectedRevision', 'revision'])
+            : undefined;
+          const isShell = config.kind === 'shell' || config.kind === 'mcp-shell';
+          const primary = isShell ? command : path;
           const summary = compactText(primary || query || payload || 'Tool call', MAX_SUMMARY_CHARS);
-          const outputForDisplay = compactText(output, MAX_OUTPUT_CHARS);
+          const output = compactText(result.output || (phase === 'result' ? 'No output' : ''), MAX_OUTPUT_CHARS);
           const cardLabel = labelOf(name, config);
-          const exitLabel = parsed.exitCode === undefined ? '' : 'exit ' + parsed.exitCode;
-          const detailText = config.kind === 'shell' || config.kind === 'mcp-shell' ? command : path || query;
           const title = name.indexOf('mcp__') === 0 ? 'MCP · ' + cardLabel : cardLabel;
+          const exitLabel = result.exitCode === undefined ? '' : 'exit ' + result.exitCode;
+          const failedExit = result.exitCode !== undefined && result.exitCode !== 0;
+          const hosts = result.hosts || [];
+          const multiHost = hosts.length > 1;
+
+          const metaItems = [
+            h(Meta, { key: 'status', label: 'Status', value: status.label }),
+            h(Meta, { key: 'tool', label: 'Tool', value: name }),
+            h(Meta, { key: 'cwd', label: 'CWD', value: props.cwd }),
+            h(Meta, { key: 'target', label: 'Target', value: targets }),
+            h(Meta, { key: 'job', label: 'Job', value: result.job }),
+            h(Meta, { key: 'state', label: 'State', value: result.state }),
+            h(Meta, { key: 'revision', label: 'Expected revision', value: expectedRevision }),
+            exitLabel ? h(Meta, { key: 'exit', label: 'Result', value: exitLabel }) : null
+          ];
+
+          const sections = [];
+          if (command) sections.push(h(Section, { key: 'command', title: 'Command', value: '$ ' + command, maxHeight: 180 }));
+          if (path && !isShell) sections.push(h(Section, { key: 'path', title: 'Path', value: path, maxHeight: 140 }));
+          if (query) sections.push(h(Section, { key: 'query', title: 'Query', value: query, maxHeight: 140 }));
+          if (diff) {
+            sections.push(h(DiffSection, { key: 'diff', value: diff }));
+          } else if (payload) {
+            sections.push(h(Section, { key: 'payload', title: config.kind === 'file-write' ? 'Change' : 'Arguments', value: payload, maxHeight: 220 }));
+          }
+          if (multiHost) {
+            for (let index = 0; index < hosts.length; index += 1) {
+              const entry = hosts[index];
+              if (!entry.text) continue;
+              sections.push(h(Section, {
+                key: 'host-' + index,
+                title: entry.host || 'Output',
+                value: entry.text,
+                maxHeight: 240
+              }));
+            }
+          } else if (output) {
+            sections.push(h(Section, { key: 'output', title: 'Output', value: output, maxHeight: 300 }));
+          }
+          if (sections.length === 0) {
+            sections.push(h(Section, { key: 'args', title: 'Arguments', value: pretty(args), maxHeight: 220 }));
+          }
 
           return h('div', {
-            style: {
-              border: '1px solid ' + COLORS.border,
-              borderRadius: 8,
-              background: COLORS.surface,
-              color: COLORS.text,
-              overflow: 'hidden',
-              margin: '4px 0'
-            }
+            style: { display: 'flex', flexDirection: 'column', margin: '2px 0' },
+            onMouseEnter: () => setHovered(true),
+            onMouseLeave: () => setHovered(false)
           },
             h('button', {
               type: 'button',
               onClick: toggle,
               'aria-expanded': expanded,
+              style: Object.assign({}, ROW_STYLE, { color: hovered || expanded ? T.secondary : T.tertiary })
+            },
+              status.key === 'running' || status.key === 'queued'
+                ? h('span', {
+                  style: {
+                    flex: '0 0 auto',
+                    width: 7,
+                    height: 7,
+                    borderRadius: '50%',
+                    border: '1px solid ' + status.color,
+                    boxSizing: 'border-box'
+                  }
+                })
+                : h('span', {
+                  style: {
+                    flex: '0 0 auto',
+                    width: 7,
+                    height: 7,
+                    borderRadius: '50%',
+                    background: status.color
+                  }
+                }),
+              h('span', { style: { flex: 'none', fontSize: 13 } }, title),
+              summary ? h('span', { style: { flex: 'none', color: T.caption } }, '·') : null,
+              h('span', {
+                style: { minWidth: 0, flex: 1, color: T.caption, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
+              }, summary),
+              targets ? h(Meta, { label: '', value: targets }) : null,
+              failedExit ? h('span', {
+                style: { display: 'inline-flex', alignItems: 'center', gap: 4, flex: 'none', color: T.danger, fontSize: 11.5 }
+              },
+                h('span', { style: { width: 4, height: 4, borderRadius: '50%', background: 'currentColor' } }),
+                exitLabel
+              ) : null,
+              h('span', {
+                style: {
+                  flex: 'none',
+                  color: T.caption,
+                  fontSize: 13,
+                  transform: expanded ? 'rotate(90deg)' : 'none',
+                  transition: 'transform 120ms ease'
+                }
+              }, '›')
+            ),
+            expanded ? h('div', {
               style: {
-                width: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                border: 0,
-                background: 'transparent',
-                color: 'inherit',
-                textAlign: 'left',
-                padding: '9px 10px',
-                cursor: 'pointer'
+                margin: '4px 0 6px 4px',
+                border: '0.5px solid ' + T.border,
+                borderRadius: T.radius,
+                background: T.surface,
+                overflow: 'hidden'
               }
             },
-              h('span', { style: { width: 7, height: 7, borderRadius: '50%', background: status.color, flex: '0 0 auto' } }),
-              h('span', { style: { fontSize: 12, fontWeight: 650, whiteSpace: 'nowrap' } }, title),
-              h('span', { style: { minWidth: 0, flex: 1, color: COLORS.muted, fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, summary),
-              h(Meta, { label: '', value: targets }),
-              exitLabel ? h('span', { style: { borderRadius: 999, padding: '1px 6px', color: parsed.exitCode === 0 ? COLORS.success : COLORS.danger, background: COLORS.surfaceMuted, fontSize: 10, whiteSpace: 'nowrap' } }, exitLabel) : null,
-              h('span', { style: { color: COLORS.muted, fontSize: 13, transform: expanded ? 'rotate(90deg)' : 'none', transition: 'transform 120ms ease' } }, '›')
-            ),
-            expanded ? h('div', { style: { borderTop: '1px solid ' + COLORS.border, padding: '0 10px 10px' } },
-              h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 10, paddingTop: 8 } },
-                h(Meta, { label: 'Status', value: status.label }),
-                h(Meta, { label: 'Tool', value: name }),
-                h(Meta, { label: 'CWD', value: props.cwd }),
-                h(Meta, { label: 'Target', value: targets }),
-                exitLabel ? h(Meta, { label: 'Result', value: exitLabel }) : null
-              ),
-              command ? h(CodeBlock, { title: 'Command', value: '$ ' + command, maxHeight: 180 }) : null,
-              path ? h(CodeBlock, { title: 'Path', value: path, maxHeight: 140 }) : null,
-              query ? h(CodeBlock, { title: 'Query', value: query, maxHeight: 140 }) : null,
-              payload ? h(CodeBlock, { title: config.kind === 'file-write' ? 'Change' : 'Arguments', value: payload, maxHeight: 220 }) : null,
-              output ? h(CodeBlock, { title: 'Output', value: outputForDisplay, maxHeight: 300 }) : null,
-              !command && !path && !query && !payload ? h(CodeBlock, { title: 'Arguments', value: pretty(args), maxHeight: 220 }) : null
+              h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '4px 14px', padding: '8px 12px' } }, metaItems),
+              sections
             ) : null
           );
         }
@@ -348,6 +624,6 @@
     });
   } catch (error) {
     // A client plugin must not prevent the rest of the DSH profile from loading.
-    console.error('[dsh-shell-terminal-card] failed to register', error);
+    console.error('[dsh-toolview-kit] failed to register', error);
   }
 })();
