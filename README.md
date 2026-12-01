@@ -10,25 +10,24 @@ DSH 的对话界面按工具名挑卡片视图：`bash`、`read`、`grep` 有专
 
 这个插件给这些名字注册卡片：命令显示成终端块，文件操作显示路径和逐行 Diff，JumpServer 回执按资产拆成文本。
 
-```
-┌──────────────────────────────────────────────────────────────┐
-│ ● Bash   $ npm run test           10.0.0.1, 10.0.0.2  exit 0 ›│
-├──────────────────────────────────────────────────────────────┤
-│ Status: Done   Tool: ops_bash   CWD: E:/demo                 │
-│ Command                                            [ Copy ]  │
-│ $ npm run test                                               │
-│ Output                                             [ Copy ]  │
-│ # tests 13                                                    │
-│ # pass 13                                                     │
-└──────────────────────────────────────────────────────────────┘
-```
+## 界面
+
+实机截图，Bash 命令卡片把命令、输出和退出码放在同一张卡里。
+
+![Bash 命令卡片](assets/dsh-toolview-kit-shell.png)
+
+`ops_edit_file` 的 Diff 卡片直接给出逐行改动和 `expectedRevision`。
+
+![Edit 与 Diff 卡片](assets/dsh-toolview-kit-diff.png)
+
+截图里的本机路径已遮盖。
 
 ## 安装
 
 目前从源码装：
 
 ```bash
-git clone https://github.com/github.com/ViCrack/dsh-toolview-kit.git
+git clone https://github.com/ViCrack/dsh-toolview-kit.git
 cd dsh-toolview-kit
 npm test
 dsh plugin --profile desktop add file://$PWD
