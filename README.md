@@ -2,6 +2,7 @@
 
 给 DSH 的工具调用换上可读卡片。
 
+[![npm](https://img.shields.io/npm/v/dsh-toolview-kit.svg)](https://www.npmjs.com/package/dsh-toolview-kit)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22.19-3c873a.svg)](package.json)
 [![dsh](https://img.shields.io/badge/DSH-%3E%3D0.1.0--rc.5-4b5563.svg)](package.json)
@@ -24,7 +25,13 @@ DSH 的对话界面按工具名挑卡片视图：`bash`、`read`、`grep` 有专
 
 ## 安装
 
-目前从源码装：
+```bash
+dsh plugin --profile desktop add dsh-toolview-kit
+```
+
+装完重开 DSH Desktop。客户端 bundle 在启动时加载，热装不会立刻出现卡片。
+
+从源码装，或改完代码想本地验证：
 
 ```bash
 git clone https://github.com/ViCrack/dsh-toolview-kit.git
@@ -34,14 +41,6 @@ dsh plugin --profile desktop add file://$PWD
 ```
 
 `npm test` 会先构建再跑 13 个用例，覆盖工具映射、loader 形状、注册数量、卡片渲染、Diff 和 JumpServer 回执。测试不需要 DSH 运行时：用 `node:vm` 模拟 `window.__ModuleLoader__`，配一个极小的 React stub 渲染并断言文本。
-
-装完重开 DSH Desktop。客户端 bundle 在启动时加载，热装不会立刻出现卡片。
-
-包已按 npm 发布的形式打包（`npm pack` 产出 11 个文件），但还没发布到 registry。等发布后可改用：
-
-```bash
-dsh plugin --profile desktop add dsh-toolview-kit
-```
 
 手工登记、junction 接入、回滚和排障写在 [docs/installation.md](docs/installation.md)。
 
