@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4 - 2026-12-01
+
+- Removed an FAQ entry about patching the DSH client bundle; the README now covers installation and usage only.
+
 ## 0.3.3 - 2026-12-01
 
 - Put the npm install command first in the README and dropped the note that said the package was not published yet.
