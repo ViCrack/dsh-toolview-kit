@@ -126,8 +126,6 @@ npm run verify    # 检查本机 desktop profile 的依赖、bundle 和 junction
 
 **卡片颜色不跟随皮肤。** 重开 DSH Desktop；仍不对就检查皮肤是否覆盖宿主 `--dsw-*` 令牌。
 
-**和改过的 `app.asar` 冲突吗。** 不冲突。本仓库是可升级方案；直接改 `app.asar` 是另一条路，补丁让官方终端卡片接住 `ops_bash`，插件再补官方没有的文件工具和 MCP 命令。要回到纯净安装，从备份恢复 `app.asar` 即可，插件不受影响。
-
 ## License
 
 MIT
