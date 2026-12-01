@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.3 - 2026-12-01
+
+- Put the npm install command first in the README and dropped the note that said the package was not published yet.
+- Restored the npm version badge.
+
 ## 0.3.2 - 2026-12-01
 
 - Added `assets/` screenshots of the shell card and the `ops_edit_file` Diff card, plus a `screenshots.json` manifest that plugin storefronts read.
