@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 - 2026-12-01
+
+- Refined the public README with direct installation steps, clearer coverage, configuration, limits, and troubleshooting.
+
 ## 0.3.0 - 2026-11-30
 
 - Renamed the package and repository to `dsh-toolview-kit` for shell, file, and MCP cards.

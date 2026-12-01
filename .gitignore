@@ -5,3 +5,5 @@ coverage/
 .env
 .env.*
 .DS_Store
+# Windows 保留设备名：某些工具会在仓库根留下 `nul` 条目，永远不应入库
+nul
