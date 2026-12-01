@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2 - 2026-12-01
+
+- Added `assets/` screenshots of the shell card and the `ops_edit_file` Diff card, plus a `screenshots.json` manifest that plugin storefronts read.
+- Declared optional `dsh.catalog` metadata (category, bilingual summary, capability tags) so catalogs can list the plugin without scraping.
+- Fixed a doubled `github.com` prefix in the README clone URL.
+
 ## 0.3.1 - 2026-12-01
 
 - Refined the public README with direct installation steps, clearer coverage, configuration, limits, and troubleshooting.

@@ -1,6 +1,6 @@
 {
   "name": "dsh-toolview-kit",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Data-driven readable tool cards for DSH shell, file, and JumpServer MCP calls.",
   "type": "module",
   "main": "./lib/index.js",
@@ -16,6 +16,8 @@
     "config",
     "cordis.patch.yml",
     "docs",
+    "assets",
+    "screenshots.json",
     "README.md",
     "CHANGELOG.md",
     "LICENSE",
@@ -38,13 +40,28 @@
   "dsh": {
     "id": "dsh-toolview-kit",
     "name": "DSH Toolview Kit",
-    "version": "0.3.1",
+    "version": "0.3.2",
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
     "client": {
       "platform": "web",
       "immediately": true
+    },
+    "catalog": {
+      "category": "ui",
+      "summary": {
+        "en": "Readable tool cards for DSH shell commands, file reads and diffs, and JumpServer MCP output instead of raw JSON.",
+        "zh": "为 DSH 的 shell 命令、文件读取与 Diff、JumpServer MCP 输出提供可读卡片，替代原始 JSON。"
+      },
+      "capabilities": [
+        "toolview",
+        "shell-command",
+        "file-diff",
+        "mcp",
+        "jumpserver",
+        "theme-aware"
+      ]
     }
   },
   "license": "MIT",
