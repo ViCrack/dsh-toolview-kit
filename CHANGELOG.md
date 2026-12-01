@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.5 - 2026-12-01
+
+- Dropped a note under the screenshots that explained the images had their paths blanked.
+
 ## 0.3.4 - 2026-12-01
 
 - Removed an FAQ entry about patching the DSH client bundle; the README now covers installation and usage only.
