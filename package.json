@@ -1,6 +1,6 @@
 {
   "name": "dsh-toolview-kit",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Data-driven readable tool cards for DSH shell, file, and JumpServer MCP calls.",
   "type": "module",
   "main": "./lib/index.js",
@@ -40,7 +40,7 @@
   "dsh": {
     "id": "dsh-toolview-kit",
     "name": "DSH Toolview Kit",
-    "version": "0.3.4",
+    "version": "0.3.5",
     "bundle": {
       "patch": "./cordis.patch.yml"
     },

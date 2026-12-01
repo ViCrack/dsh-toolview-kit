@@ -21,8 +21,6 @@ DSH 的对话界面按工具名挑卡片视图：`bash`、`read`、`grep` 有专
 
 ![Edit 与 Diff 卡片](assets/dsh-toolview-kit-diff.png)
 
-截图里的本机路径已遮盖。
-
 ## 安装
 
 ```bash
