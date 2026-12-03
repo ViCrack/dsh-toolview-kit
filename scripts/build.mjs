@@ -12,12 +12,13 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const KINDS = new Set(['shell', 'mcp-shell', 'mcp-receipt', 'file-read', 'file-write', 'mcp']);
+const KINDS = new Set(['shell', 'mcp-shell', 'mcp-receipt', 'mcp-data', 'file-read', 'file-write', 'mcp']);
 const PLACEHOLDER = '__TOOL_MAP_JSON__';
 const REQUIRED_KEYS = {
   shell: ['commandKeys'],
   'mcp-shell': ['commandKeys'],
   'mcp-receipt': ['jobKeys'],
+  'mcp-data': [],
   'file-read': [],
   'file-write': [],
   mcp: []

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.7 - 2026-12-03
+
+- Mapped the last five JumpServer tools, so `list_jobs`, `list_assets`, `get_status`, `upload_file` and `download_file` stop falling back to raw JSON; both the plain and the `-prod` servers are covered.
+- Added the `mcp-data` card family: top-level scalars become labelled fields, arrays become one row per item (`ip  hostname  …`), and the collapsed row summarises the count instead of printing the object.
+- `upload_file` and `download_file` reuse `mcp-receipt`: the local path and target assets sit in the collapsed row, per-asset results in the body.
+- 32 tool names in total.
+
 ## 0.3.6 - 2026-12-03
 
 - Registered a card for `mcp__jumpserver__get_command_result` and `mcp__jumpserver-prod__get_command_result`; they used to fall back to raw JSON because the keyed toolview slot has no wildcard and the map did not list them.
