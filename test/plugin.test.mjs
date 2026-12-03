@@ -33,6 +33,10 @@ const EXPECTED_MCP_COMMANDS = [
   'mcp__jumpserver__submit_command',
   'mcp__jumpserver-prod__submit_command'
 ];
+const EXPECTED_MCP_RECEIPTS = [
+  'mcp__jumpserver__get_command_result',
+  'mcp__jumpserver-prod__get_command_result'
+];
 
 function loadMap() {
   return JSON.parse(readFileSync(mapPath, 'utf8')).tools;
@@ -125,9 +129,14 @@ test('config/tools.json covers every dsh-ops file tool and JumpServer command', 
     assert.ok(tools[name], 'missing mapping for ' + name);
     assert.equal(tools[name].kind, 'mcp-shell');
   }
+  for (const name of EXPECTED_MCP_RECEIPTS) {
+    assert.ok(tools[name], 'missing mapping for ' + name);
+    assert.equal(tools[name].kind, 'mcp-receipt');
+    assert.ok(Array.isArray(tools[name].jobKeys) && tools[name].jobKeys.length > 0, name + ' must read a job id');
+  }
   const writes = ['ops_replace', 'ops_write_file', 'ops_edit_file', 'ops_copy', 'ops_move', 'ops_remove'];
   for (const name of writes) assert.equal(tools[name].kind, 'file-write', name + ' must render as a write');
-  assert.equal(Object.keys(tools).length, EXPECTED_OPS_FILE_TOOLS.length + EXPECTED_MCP_COMMANDS.length + 1);
+  assert.equal(Object.keys(tools).length, EXPECTED_OPS_FILE_TOOLS.length + EXPECTED_MCP_COMMANDS.length + EXPECTED_MCP_RECEIPTS.length + 1);
 });
 
 test('client bundle registers one keyed toolview per mapped tool', () => {
@@ -307,6 +316,49 @@ test('multi-host jumpserver receipts get one section per asset', () => {
   assert.match(text, /exit 2/);
   assert.match(text, /Failed/);
   assert.ok(!text.includes('node-a | CHANGED'), 'per-host banners must be stripped');
+});
+
+test('receipt lookups summarize the job id before the result arrives', () => {
+  const { registrations } = loadPlugin();
+  const text = textOf(render(registrations, 'mcp__jumpserver__get_command_result', {
+    phase: 'start',
+    block: { phase: 'start', argsRaw: JSON.stringify({ job_id: 'job-42', wait_seconds: 5 }) }
+  }));
+  assert.match(text, /MCP · JumpServer \(receipt\)/);
+  assert.match(text, /job job-42/);
+  assert.match(text, /Running/);
+});
+
+test('receipt lookups unwrap the polled receipt instead of printing JSON', () => {
+  const { registrations } = loadPlugin();
+  const receipt = {
+    job_id: '264060c98dd140feb952c1a0027daf0c',
+    task_id: '4a75deaf-2625-4b1e-9e4d-7daa1a448304',
+    state: 'succeeded',
+    ok: true,
+    out: 'nwhm-ztn-devops-cigateway01-pro-10-192-150-25 | CHANGED | rc=0 >>\n=== gateway side ===',
+    results: [
+      { ip: '10.192.150.25', ok: true, out: 'nwhm-ztn-devops-cigateway01-pro-10-192-150-25 | CHANGED | rc=0 >>\n=== gateway side ===' }
+    ]
+  };
+  const text = textOf(render(registrations, 'mcp__jumpserver-prod__get_command_result', {
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      call: {
+        name: 'mcp__jumpserver-prod__get_command_result',
+        argsRaw: JSON.stringify({ job_id: '264060c98dd140feb952c1a0027daf0c', wait_seconds: 5 })
+      },
+      content: [{ type: 'text', text: JSON.stringify(receipt) }],
+      isError: false
+    }
+  }));
+  assert.match(text, /MCP · JumpServer Prod \(receipt\)/);
+  assert.match(text, /264060c98dd140feb952c1a0027daf0c/);
+  assert.match(text, /succeeded/);
+  assert.match(text, /=== gateway side ===/);
+  assert.ok(!text.includes('"job_id"'), 'the receipt object must not be printed as JSON');
+  assert.ok(!text.includes('CHANGED | rc=0 >>'), 'the Ansible banner line must be stripped');
 });
 
 test('ordinary shell objects remain readable JSON instead of being treated as receipts', () => {

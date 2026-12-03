@@ -222,7 +222,7 @@
           const kind = config && config.kind;
           // Only MCP tools answer with job receipts; a shell or file tool that
           // happens to print an object with an `ok` key must stay verbatim.
-          const receipt = kind === 'mcp-shell' || kind === 'mcp' ? receiptFrom(text) : null;
+          const receipt = kind === 'mcp-shell' || kind === 'mcp-receipt' || kind === 'mcp' ? receiptFrom(text) : null;
           if (receipt) return receipt;
           const parsed = parseExit(text, block);
           return { receipt: false, output: parsed.output, exitCode: parsed.exitCode, hosts: [], job: '', state: '', failed: false };
@@ -480,13 +480,15 @@
           const query = queryText(args, config);
           const targets = targetKeysText(args, config);
           const payload = payloadText(args);
+          const jobArg = firstValue(args, config && config.jobKeys);
+          const jobSummary = jobArg === undefined ? '' : 'job ' + safeText(jobArg);
           const diff = config.kind === 'file-write' ? diffText(args) : '';
           const expectedRevision = config.kind === 'file-write'
             ? firstValue(args, ['expectedRevision', 'revision'])
             : undefined;
           const isShell = config.kind === 'shell' || config.kind === 'mcp-shell';
           const primary = isShell ? command : path;
-          const summary = compactText(primary || query || payload || 'Tool call', MAX_SUMMARY_CHARS);
+          const summary = compactText(primary || query || payload || jobSummary || 'Tool call', MAX_SUMMARY_CHARS);
           const output = compactText(result.output || (phase === 'result' ? 'No output' : ''), MAX_OUTPUT_CHARS);
           const cardLabel = labelOf(name, config);
           const title = name.indexOf('mcp__') === 0 ? 'MCP · ' + cardLabel : cardLabel;
@@ -500,7 +502,7 @@
             h(Meta, { key: 'tool', label: 'Tool', value: name }),
             h(Meta, { key: 'cwd', label: 'CWD', value: props.cwd }),
             h(Meta, { key: 'target', label: 'Target', value: targets }),
-            h(Meta, { key: 'job', label: 'Job', value: result.job }),
+            h(Meta, { key: 'job', label: 'Job', value: result.job || (jobArg === undefined ? '' : safeText(jobArg)) }),
             h(Meta, { key: 'state', label: 'State', value: result.state }),
             h(Meta, { key: 'revision', label: 'Expected revision', value: expectedRevision }),
             exitLabel ? h(Meta, { key: 'exit', label: 'Result', value: exitLabel }) : null

@@ -38,7 +38,7 @@ npm test
 dsh plugin --profile desktop add file://$PWD
 ```
 
-`npm test` 会先构建再跑 13 个用例，覆盖工具映射、loader 形状、注册数量、卡片渲染、Diff 和 JumpServer 回执。测试不需要 DSH 运行时：用 `node:vm` 模拟 `window.__ModuleLoader__`，配一个极小的 React stub 渲染并断言文本。
+`npm test` 会先构建再跑 15 个用例，覆盖工具映射、loader 形状、注册数量、卡片渲染、Diff 和 JumpServer 回执（执行与回执查询）。测试不需要 DSH 运行时：用 `node:vm` 模拟 `window.__ModuleLoader__`，配一个极小的 React stub 渲染并断言文本。
 
 手工登记、junction 接入、回滚和排障写在 [docs/installation.md](docs/installation.md)。
 
@@ -48,10 +48,11 @@ dsh plugin --profile desktop add file://$PWD
 | --- | --- |
 | shell | `ops_bash` |
 | shell（远程） | `mcp__jumpserver__execute_command`、`mcp__jumpserver-prod__execute_command`、`mcp__jumpserver__submit_command`、`mcp__jumpserver-prod__submit_command` |
+| shell（回执查询） | `mcp__jumpserver__get_command_result`、`mcp__jumpserver-prod__get_command_result` |
 | file-read | `ops_inspect_local_file`、`ops_grep`、`ops_glob`、`ops_stat`、`ops_diff`、`ops_read_files`、`ops_read_table`、`ops_read_docx`、`ops_read_pdf` |
 | file-write | `ops_replace`、`ops_write_file`、`ops_edit_file`、`ops_copy`、`ops_move`、`ops_remove` |
 
-共 20 个工具名，全部来自 `config/tools.json`。要加新工具，改映射表再构建，不用写组件。
+共 22 个工具名，全部来自 `config/tools.json`。要加新工具，改映射表再构建，不用写组件。
 
 ## 卡片内容
 
@@ -61,6 +62,7 @@ dsh plugin --profile desktop add file://$PWD
 
 - 退出码取结果尾部的 `[exit code: N]`，展示时从正文剥离；`interrupted` 单独标成取消。
 - JumpServer 返回的是 `{ok, state, job_id, out, results[]}` 这种作业回执。卡片会取出 `results[].ip` 和 `out`、`state`、`job_id`，把 `host | CHANGED | rc=0 >>` 这类 Ansible 包头换成小标题并折成 `exit N`，多台资产各占一段。
+- `get_command_result` 是同一个回执形状的异步查询：折叠行直接用 `job_id` 当摘要，展开后照旧按资产分段，不再甩一坨 JSON。
 - `ops_edit_file` 不是 DSH 内置的 `edit`，拿不到官方 diff 视图。插件读 `edits[].oldText` / `newText`（兼容 `old_string` / `new_string`）画逐行 Diff，并显示 `expectedRevision`。
 
 ## 主题
@@ -102,7 +104,7 @@ dsh plugin --profile desktop add file://$PWD
 
 ```bash
 npm run build     # src/client-template.js + config/tools.json → lib/client.js
-npm test          # 构建 + 13 个用例
+npm test          # 构建 + 15 个用例
 npm run verify    # 检查本机 desktop profile 的依赖、bundle 和 junction
 ```
 

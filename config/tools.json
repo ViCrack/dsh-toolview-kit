@@ -111,6 +111,17 @@
       "label": "JumpServer Prod (async)",
       "commandKeys": ["command", "cmd", "script"],
       "targetKeys": ["ips", "hosts", "targets"]
+    },
+
+    "mcp__jumpserver__get_command_result": {
+      "kind": "mcp-receipt",
+      "label": "JumpServer (receipt)",
+      "jobKeys": ["job_id", "jobId", "task_id"]
+    },
+    "mcp__jumpserver-prod__get_command_result": {
+      "kind": "mcp-receipt",
+      "label": "JumpServer Prod (receipt)",
+      "jobKeys": ["job_id", "jobId", "task_id"]
     }
   }
 }
