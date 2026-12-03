@@ -35,7 +35,19 @@ const EXPECTED_MCP_COMMANDS = [
 ];
 const EXPECTED_MCP_RECEIPTS = [
   'mcp__jumpserver__get_command_result',
-  'mcp__jumpserver-prod__get_command_result'
+  'mcp__jumpserver-prod__get_command_result',
+  'mcp__jumpserver__upload_file',
+  'mcp__jumpserver-prod__upload_file',
+  'mcp__jumpserver__download_file',
+  'mcp__jumpserver-prod__download_file'
+];
+const EXPECTED_MCP_DATA = [
+  'mcp__jumpserver__list_jobs',
+  'mcp__jumpserver-prod__list_jobs',
+  'mcp__jumpserver__list_assets',
+  'mcp__jumpserver-prod__list_assets',
+  'mcp__jumpserver__get_status',
+  'mcp__jumpserver-prod__get_status'
 ];
 
 function loadMap() {
@@ -134,9 +146,13 @@ test('config/tools.json covers every dsh-ops file tool and JumpServer command', 
     assert.equal(tools[name].kind, 'mcp-receipt');
     assert.ok(Array.isArray(tools[name].jobKeys) && tools[name].jobKeys.length > 0, name + ' must read a job id');
   }
+  for (const name of EXPECTED_MCP_DATA) {
+    assert.ok(tools[name], 'missing mapping for ' + name);
+    assert.equal(tools[name].kind, 'mcp-data');
+  }
   const writes = ['ops_replace', 'ops_write_file', 'ops_edit_file', 'ops_copy', 'ops_move', 'ops_remove'];
   for (const name of writes) assert.equal(tools[name].kind, 'file-write', name + ' must render as a write');
-  assert.equal(Object.keys(tools).length, EXPECTED_OPS_FILE_TOOLS.length + EXPECTED_MCP_COMMANDS.length + EXPECTED_MCP_RECEIPTS.length + 1);
+  assert.equal(Object.keys(tools).length, EXPECTED_OPS_FILE_TOOLS.length + EXPECTED_MCP_COMMANDS.length + EXPECTED_MCP_RECEIPTS.length + EXPECTED_MCP_DATA.length + 1);
 });
 
 test('client bundle registers one keyed toolview per mapped tool', () => {
@@ -375,6 +391,69 @@ test('ordinary shell objects remain readable JSON instead of being treated as re
   assert.match(text, /"value"/);
   assert.match(text, /kept/);
   assert.doesNotMatch(text, /Job:/);
+});
+
+test('asset listings render one row per host instead of raw JSON', () => {
+  const { registrations } = loadPlugin();
+  const payload = [
+    { ip: '10.192.150.10', hostname: 'nwhm-ztn-devops-nginx01-pro-10-192-150-10', asset_id: 'a1' },
+    { ip: '10.192.150.25', hostname: 'nwhm-ztn-devops-cigateway01-pro-10-192-150-25', asset_id: 'a2' }
+  ];
+  const text = textOf(render(registrations, 'mcp__jumpserver-prod__list_assets', {
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      call: { name: 'mcp__jumpserver-prod__list_assets', argsRaw: '{}' },
+      content: [{ type: 'text', text: JSON.stringify(payload) }],
+      isError: false
+    }
+  }));
+  assert.match(text, /MCP · JumpServer Prod \(assets\)/);
+  assert.match(text, /2 items/);
+  assert.match(text, /10\.192\.150\.10/);
+  assert.match(text, /nwhm-ztn-devops-cigateway01-pro-10-192-150-25/);
+  assert.ok(!text.includes('"asset_id"'), 'list rows must not dump the raw JSON object');
+});
+
+test('status payload renders as labelled fields', () => {
+  const { registrations } = loadPlugin();
+  const payload = { url: 'https://jms.eminxing.com', env: 'prod', user: 'ztsauser', logged_in: true, assets: 3 };
+  const text = textOf(render(registrations, 'mcp__jumpserver__get_status', {
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      call: { name: 'mcp__jumpserver__get_status', argsRaw: '{}' },
+      content: [{ type: 'text', text: JSON.stringify(payload) }],
+      isError: false
+    }
+  }));
+  assert.match(text, /MCP · JumpServer \(status\)/);
+  assert.match(text, /url: https:\/\/jms\.eminxing\.com/);
+  assert.match(text, /env: prod/);
+  assert.match(text, /assets: 3/);
+  assert.ok(!text.includes('"logged_in"'), 'status fields must not be printed as JSON');
+});
+
+test('file transfer receipts show the local path and the per-asset result', () => {
+  const { registrations } = loadPlugin();
+  const payload = { results: [{ ip: '10.0.0.5', ok: true, out: '/data/backup/config.yml' }] };
+  const text = textOf(render(registrations, 'mcp__jumpserver__upload_file', {
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      call: {
+        name: 'mcp__jumpserver__upload_file',
+        argsRaw: JSON.stringify({ ips: ['10.0.0.5'], local_path: 'E:/tmp/config.yml', remote_path: '/data/backup/config.yml' })
+      },
+      content: [{ type: 'text', text: JSON.stringify(payload) }],
+      isError: false
+    }
+  }));
+  assert.match(text, /MCP · JumpServer \(upload\)/);
+  assert.match(text, /E:\/tmp\/config\.yml/);
+  assert.match(text, /10\.0\.0\.5/);
+  assert.match(text, /\/data\/backup\/config\.yml/);
+  assert.ok(!text.includes('"results"'), 'transfer receipts must not be printed as JSON');
 });
 
 test('card colors come from host theme tokens, not hardcoded light values', () => {

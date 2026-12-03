@@ -122,6 +122,60 @@
       "kind": "mcp-receipt",
       "label": "JumpServer Prod (receipt)",
       "jobKeys": ["job_id", "jobId", "task_id"]
+    },
+
+    "mcp__jumpserver__list_jobs": {
+      "kind": "mcp-data",
+      "label": "JumpServer (jobs)"
+    },
+    "mcp__jumpserver-prod__list_jobs": {
+      "kind": "mcp-data",
+      "label": "JumpServer Prod (jobs)"
+    },
+    "mcp__jumpserver__list_assets": {
+      "kind": "mcp-data",
+      "label": "JumpServer (assets)"
+    },
+    "mcp__jumpserver-prod__list_assets": {
+      "kind": "mcp-data",
+      "label": "JumpServer Prod (assets)"
+    },
+    "mcp__jumpserver__get_status": {
+      "kind": "mcp-data",
+      "label": "JumpServer (status)"
+    },
+    "mcp__jumpserver-prod__get_status": {
+      "kind": "mcp-data",
+      "label": "JumpServer Prod (status)"
+    },
+
+    "mcp__jumpserver__upload_file": {
+      "kind": "mcp-receipt",
+      "label": "JumpServer (upload)",
+      "pathKeys": ["local_path"],
+      "targetKeys": ["ips"],
+      "jobKeys": ["job_id", "task_id"]
+    },
+    "mcp__jumpserver-prod__upload_file": {
+      "kind": "mcp-receipt",
+      "label": "JumpServer Prod (upload)",
+      "pathKeys": ["local_path"],
+      "targetKeys": ["ips"],
+      "jobKeys": ["job_id", "task_id"]
+    },
+    "mcp__jumpserver__download_file": {
+      "kind": "mcp-receipt",
+      "label": "JumpServer (download)",
+      "pathKeys": ["remote_path", "local_dir"],
+      "targetKeys": ["ips"],
+      "jobKeys": ["job_id", "task_id"]
+    },
+    "mcp__jumpserver-prod__download_file": {
+      "kind": "mcp-receipt",
+      "label": "JumpServer Prod (download)",
+      "pathKeys": ["remote_path", "local_dir"],
+      "targetKeys": ["ips"],
+      "jobKeys": ["job_id", "task_id"]
     }
   }
 }

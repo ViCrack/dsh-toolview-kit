@@ -284,6 +284,59 @@
           return value === undefined ? '' : pretty(value);
         }
 
+        /**
+         * `list_assets`, `list_jobs` and `get_status` answer with plain data
+         * rather than a shell receipt. Unwrap that into labelled fields plus one
+         * row per list item, so the card never falls back to a JSON dump.
+         */
+        const ROW_FIELDS = ['ip', 'hostname', 'host', 'job_id', 'jobId', 'task_id', 'state', 'status', 'ok', 'asset_id', 'name', 'path'];
+
+        function rowTextOf(item) {
+          if (item === null || item === undefined) return '';
+          if (typeof item !== 'object') return safeText(item);
+          const head = [];
+          for (const key of ROW_FIELDS) {
+            if (head.length >= 4) break;
+            const value = item[key];
+            if (value === undefined || value === null || value === '' || typeof value === 'object') continue;
+            head.push(safeText(value));
+          }
+          const text = head.length > 0 ? head.join('  ') : compactText(safeText(item), 220);
+          const body = splitChunk(safeText(item.out !== undefined ? item.out : item.output)).text;
+          if (!body) return text;
+          return text + '  ' + compactText(body.replace(/\s+/g, ' '), 120);
+        }
+
+        function dataParts(text) {
+          const value = maybeJsonObject(text);
+          if (!value) return null;
+          const fields = [];
+          const lists = [];
+          const add = (key, item) => {
+            if (Array.isArray(item)) {
+              lists.push({ key: key, rows: item.map(rowTextOf).filter(Boolean) });
+            } else if (item && typeof item === 'object') {
+              fields.push({ key: key, value: compactText(safeText(item), 160) });
+            } else if (item !== undefined && item !== null && item !== '') {
+              fields.push({ key: key, value: safeText(item) });
+            }
+          };
+          if (Array.isArray(value)) {
+            add('items', value);
+          } else {
+            for (const key of Object.keys(value)) add(key, value[key]);
+          }
+          if (fields.length === 0 && lists.length === 0) return null;
+          return { fields: fields, lists: lists };
+        }
+
+        function dataSummaryOf(data) {
+          if (data.lists.length > 0) {
+            return data.lists.map((list) => list.rows.length + ' ' + list.key).join(' · ');
+          }
+          return data.fields.slice(0, 2).map((field) => field.key + ' ' + compactText(field.value, 32)).join(' · ');
+        }
+
         function presentValue(object, keys) {
           for (const key of keys || []) {
             if (object && Object.prototype.hasOwnProperty.call(object, key)
@@ -386,6 +439,38 @@
           );
         }
 
+        function ListSection({ title, rows }) {
+          if (!rows || rows.length === 0) return null;
+          return h('section', { style: { borderTop: '0.5px solid ' + T.borderStrong } },
+            h('div', {
+              style: {
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                padding: '7px 12px 0'
+              }
+            },
+              h('span', { style: { color: T.caption, fontSize: 11.5, letterSpacing: 0.1 } }, title + ' (' + rows.length + ')'),
+              h(CopyButton, { value: rows.join('\n'), label: title })
+            ),
+            h('div', {
+              style: {
+                padding: '5px 12px 10px',
+                background: T.codeSurface,
+                color: T.secondary,
+                fontFamily: T.mono,
+                fontSize: 12,
+                lineHeight: 1.55,
+                whiteSpace: 'pre-wrap',
+                overflowWrap: 'anywhere',
+                overflow: 'auto',
+                maxHeight: 260
+              }
+            }, rows.map((row, index) => h('div', { key: index, style: { minHeight: 18 } }, row)))
+          );
+        }
+
         function DiffSection({ value }) {
           if (!value) return null;
           const lines = String(value).split(String.fromCharCode(10));
@@ -480,6 +565,8 @@
           const query = queryText(args, config);
           const targets = targetKeysText(args, config);
           const payload = payloadText(args);
+          const data = config.kind === 'mcp-data' ? dataParts(rawResultText(block)) : null;
+          const dataSummary = data ? dataSummaryOf(data) : '';
           const jobArg = firstValue(args, config && config.jobKeys);
           const jobSummary = jobArg === undefined ? '' : 'job ' + safeText(jobArg);
           const diff = config.kind === 'file-write' ? diffText(args) : '';
@@ -488,7 +575,7 @@
             : undefined;
           const isShell = config.kind === 'shell' || config.kind === 'mcp-shell';
           const primary = isShell ? command : path;
-          const summary = compactText(primary || query || payload || jobSummary || 'Tool call', MAX_SUMMARY_CHARS);
+          const summary = compactText(primary || query || payload || jobSummary || dataSummary || 'Tool call', MAX_SUMMARY_CHARS);
           const output = compactText(result.output || (phase === 'result' ? 'No output' : ''), MAX_OUTPUT_CHARS);
           const cardLabel = labelOf(name, config);
           const title = name.indexOf('mcp__') === 0 ? 'MCP · ' + cardLabel : cardLabel;
@@ -497,6 +584,9 @@
           const hosts = result.hosts || [];
           const multiHost = hosts.length > 1;
 
+          const dataMetas = data
+            ? data.fields.slice(0, 8).map((field) => h(Meta, { key: 'data-' + field.key, label: field.key, value: field.value }))
+            : [];
           const metaItems = [
             h(Meta, { key: 'status', label: 'Status', value: status.label }),
             h(Meta, { key: 'tool', label: 'Tool', value: name }),
@@ -506,7 +596,7 @@
             h(Meta, { key: 'state', label: 'State', value: result.state }),
             h(Meta, { key: 'revision', label: 'Expected revision', value: expectedRevision }),
             exitLabel ? h(Meta, { key: 'exit', label: 'Result', value: exitLabel }) : null
-          ];
+          ].concat(dataMetas);
 
           const sections = [];
           if (command) sections.push(h(Section, { key: 'command', title: 'Command', value: '$ ' + command, maxHeight: 180 }));
@@ -528,10 +618,16 @@
                 maxHeight: 240
               }));
             }
-          } else if (output) {
+          } else if (output && !data) {
             sections.push(h(Section, { key: 'output', title: 'Output', value: output, maxHeight: 300 }));
           }
-          if (sections.length === 0) {
+          if (data) {
+            for (let index = 0; index < data.lists.length; index += 1) {
+              const list = data.lists[index];
+              sections.push(h(ListSection, { key: 'list-' + index, title: list.key, rows: list.rows }));
+            }
+          }
+          if (sections.length === 0 && !data) {
             sections.push(h(Section, { key: 'args', title: 'Arguments', value: pretty(args), maxHeight: 220 }));
           }
 

@@ -9,7 +9,7 @@
 
 DSH 的对话界面按工具名挑卡片视图：`bash`、`read`、`grep` 有专属样式，其它名字落到通用 JSON 渲染器。`dsh-ops` 发布的是 `ops_*`，JumpServer MCP 发布的是 `mcp__*`，两边都不在名单里，于是命令、文件读写和远程执行都以原始 JSON 出现。
 
-这个插件给这些名字注册卡片：命令显示成终端块，文件操作显示路径和逐行 Diff，JumpServer 回执按资产拆成文本。
+这个插件给这些名字注册卡片：命令显示成终端块，文件操作显示路径和逐行 Diff，JumpServer 回执按资产拆成文本，资产、作业与状态列表按行铺开。
 
 ## 界面
 
@@ -38,7 +38,7 @@ npm test
 dsh plugin --profile desktop add file://$PWD
 ```
 
-`npm test` 会先构建再跑 15 个用例，覆盖工具映射、loader 形状、注册数量、卡片渲染、Diff 和 JumpServer 回执（执行与回执查询）。测试不需要 DSH 运行时：用 `node:vm` 模拟 `window.__ModuleLoader__`，配一个极小的 React stub 渲染并断言文本。
+`npm test` 会先构建再跑 18 个用例，覆盖工具映射、loader 形状、注册数量、卡片渲染、Diff、JumpServer 回执（执行、回执查询、文件传输）和列表/状态字段。测试不需要 DSH 运行时：用 `node:vm` 模拟 `window.__ModuleLoader__`，配一个极小的 React stub 渲染并断言文本。
 
 手工登记、junction 接入、回滚和排障写在 [docs/installation.md](docs/installation.md)。
 
@@ -49,10 +49,12 @@ dsh plugin --profile desktop add file://$PWD
 | shell | `ops_bash` |
 | shell（远程） | `mcp__jumpserver__execute_command`、`mcp__jumpserver-prod__execute_command`、`mcp__jumpserver__submit_command`、`mcp__jumpserver-prod__submit_command` |
 | shell（回执查询） | `mcp__jumpserver__get_command_result`、`mcp__jumpserver-prod__get_command_result` |
+| shell（文件传输） | `mcp__jumpserver__upload_file`、`mcp__jumpserver-prod__upload_file`、`mcp__jumpserver__download_file`、`mcp__jumpserver-prod__download_file` |
+| data（列表与状态） | `mcp__jumpserver__list_jobs`、`mcp__jumpserver-prod__list_jobs`、`mcp__jumpserver__list_assets`、`mcp__jumpserver-prod__list_assets`、`mcp__jumpserver__get_status`、`mcp__jumpserver-prod__get_status` |
 | file-read | `ops_inspect_local_file`、`ops_grep`、`ops_glob`、`ops_stat`、`ops_diff`、`ops_read_files`、`ops_read_table`、`ops_read_docx`、`ops_read_pdf` |
 | file-write | `ops_replace`、`ops_write_file`、`ops_edit_file`、`ops_copy`、`ops_move`、`ops_remove` |
 
-共 22 个工具名，全部来自 `config/tools.json`。要加新工具，改映射表再构建，不用写组件。
+共 32 个工具名，全部来自 `config/tools.json`。要加新工具，改映射表再构建，不用写组件。
 
 ## 卡片内容
 
@@ -63,6 +65,8 @@ dsh plugin --profile desktop add file://$PWD
 - 退出码取结果尾部的 `[exit code: N]`，展示时从正文剥离；`interrupted` 单独标成取消。
 - JumpServer 返回的是 `{ok, state, job_id, out, results[]}` 这种作业回执。卡片会取出 `results[].ip` 和 `out`、`state`、`job_id`，把 `host | CHANGED | rc=0 >>` 这类 Ansible 包头换成小标题并折成 `exit N`，多台资产各占一段。
 - `get_command_result` 是同一个回执形状的异步查询：折叠行直接用 `job_id` 当摘要，展开后照旧按资产分段，不再甩一坨 JSON。
+- `upload_file` / `download_file` 复用这套解包：折叠行给出本地路径与目标资产，展开后按资产列出落地结果。
+- `list_jobs`、`list_assets`、`get_status` 返回普通 JSON 数据，不是作业回执。`mcp-data` 卡片把顶层标量做成标签字段，把数组按行铺开（资产行是 `ip  hostname  …`），折叠行只给条目数。
 - `ops_edit_file` 不是 DSH 内置的 `edit`，拿不到官方 diff 视图。插件读 `edits[].oldText` / `newText`（兼容 `old_string` / `new_string`）画逐行 Diff，并显示 `expectedRevision`。
 
 ## 主题
@@ -91,12 +95,13 @@ dsh plugin --profile desktop add file://$PWD
 | 字段 | 说明 |
 | --- | --- |
 | key | DSH 线上工具名，必须精确匹配，不支持通配 |
-| `kind` | `shell`、`mcp-shell`、`file-read`、`file-write`、`mcp` |
+| `kind` | `shell`、`mcp-shell`、`mcp-receipt`、`mcp-data`、`file-read`、`file-write`、`mcp` |
 | `label` | 折叠行标题；`mcp__*` 自动加 `MCP · ` 前缀，省略时由工具名推导 |
 | `commandKeys` | 依次尝试的参数名，取第一个非空值当命令 |
 | `pathKeys` | 文件类工具的目标路径参数名，支持数组值（如 `files`） |
 | `queryKeys` | 搜索或匹配条件的参数名 |
 | `targetKeys` | 目标资产参数名（JumpServer 的 `ips`） |
+| `jobKeys` | 作业号参数名，回执类工具在折叠行显示 `job <id>` |
 
 改完跑 `npm run build`。DSH 只加载单文件 bundle，映射表会被内联进 `lib/client.js`，不能在运行时读 JSON。
 
@@ -104,7 +109,7 @@ dsh plugin --profile desktop add file://$PWD
 
 ```bash
 npm run build     # src/client-template.js + config/tools.json → lib/client.js
-npm test          # 构建 + 15 个用例
+npm test          # 构建 + 18 个用例
 npm run verify    # 检查本机 desktop profile 的依赖、bundle 和 junction
 ```
 
