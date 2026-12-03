@@ -12,11 +12,12 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const KINDS = new Set(['shell', 'mcp-shell', 'file-read', 'file-write', 'mcp']);
+const KINDS = new Set(['shell', 'mcp-shell', 'mcp-receipt', 'file-read', 'file-write', 'mcp']);
 const PLACEHOLDER = '__TOOL_MAP_JSON__';
 const REQUIRED_KEYS = {
   shell: ['commandKeys'],
   'mcp-shell': ['commandKeys'],
+  'mcp-receipt': ['jobKeys'],
   'file-read': [],
   'file-write': [],
   mcp: []
@@ -46,7 +47,7 @@ function loadTools() {
     if (!entry || typeof entry !== 'object') fail('entry for ' + name + ' must be an object');
     if (!KINDS.has(entry.kind)) fail('entry ' + name + ' has unknown kind "' + entry.kind + '"');
     if (!/^[A-Za-z0-9_.:-]+$/.test(name)) fail('tool name "' + name + '" contains unsupported characters');
-    for (const key of ['commandKeys', 'pathKeys', 'queryKeys', 'targetKeys']) {
+    for (const key of ['commandKeys', 'pathKeys', 'queryKeys', 'targetKeys', 'jobKeys']) {
       if (entry[key] === undefined) continue;
       if (!Array.isArray(entry[key]) || entry[key].some((item) => typeof item !== 'string' || item === '')) {
         fail('entry ' + name + ' has invalid "' + key + '" (expected an array of non-empty strings)');

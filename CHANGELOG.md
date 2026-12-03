@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.6 - 2026-12-03
+
+- Registered a card for `mcp__jumpserver__get_command_result` and `mcp__jumpserver-prod__get_command_result`; they used to fall back to raw JSON because the keyed toolview slot has no wildcard and the map did not list them.
+- Added the `mcp-receipt` card family: it unwraps the polled receipt, shows the `job_id` in the collapsed row while the poll is running, and keeps the per-asset sections.
+- Added `jobKeys` to the map schema so a receipt tool can name its job-id argument.
+
 ## 0.3.5 - 2026-12-01
 
 - Dropped a note under the screenshots that explained the images had their paths blanked.

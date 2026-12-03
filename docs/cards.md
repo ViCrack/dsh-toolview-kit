@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | `shell` | `$ command` 首行 | 命令块、输出块、CWD、退出码 |
 | `mcp-shell` | 命令首行 + 目标资产 | 同上，另加 `MCP · <label>` 标题 |
+| `mcp-receipt` | `job <id>` | 作业状态、按资产分段的输出 |
 | `file-read` | 目标路径或查询条件 | 路径、查询条件、输出 |
 | `file-write` | 目标路径 | 路径、写入内容、输出 |
 | `mcp` | 工具名 | 参数 JSON 与输出 |
@@ -25,7 +26,7 @@ DSH 把一次工具调用分成三个阶段交给视图组件：`preparing` → 
 - `block.args` 是惰性对象，不能直接 `JSON.parse`；一律读 `argsRaw`。
 - `result` 阶段的 `block.call` 可能为 `null`，此时只显示输出。
 - 输出既可能是 `{ type: 'text', text }` 数组，也可能是纯字符串或对象；解析器逐层取 `text` / `output` / `content` / `result` / `json`。
-- JumpServer MCP 的对象回执会识别 `ok`、`state`、`job_id`、`out` 和 `results[]`：输出只展示每个资产的 `out`，保留资产 IP、作业号和状态；`host | CHANGED | rc=N >>` / `host | FAILED | rc=N >>` 包头会被移除，`rc` 转成退出码。
+- JumpServer MCP 的对象回执会识别 `ok`、`state`、`job_id`、`out` 和 `results[]`：输出只展示每个资产的 `out`，保留资产 IP、作业号和状态；`host | CHANGED | rc=N >>` / `host | FAILED | rc=N >>` 包头会被移除，`rc` 转成退出码。`mcp-receipt`（`get_command_result`）是同一个回执形状的异步查询，走同一套解包，折叠行直接用 `job_id` 当摘要。
 - 退出码优先取结构化字段 `exitCode`，其次取 JumpServer 每个结果的 `rc`，最后从正文尾部的 `[exit code: N]` 提取，并在展示前剥离该标记。
 
 ## 文件写入 Diff
@@ -57,7 +58,7 @@ Windows 下 `ops_edit_file` 由 dsh-ops 宿主执行时可能保留目标文件�
 ## 扩展一个新工具
 
 1. 在 `config/tools.json` 的 `tools` 里加一项，key 必须是线上工具名。
-2. 选 `kind`，补 `commandKeys` / `pathKeys` / `queryKeys` / `targetKeys`。
+2. 选 `kind`（`shell` / `mcp-shell` / `mcp-receipt` / `file-read` / `file-write`），补 `commandKeys` / `pathKeys` / `queryKeys` / `targetKeys` / `jobKeys` 中适用的那组。
 3. `npm run build && npm test`。
 4. 重开 DSH Desktop；主题令牌在宿主启动时注入，旧会话不会热替换客户端 bundle。
 
