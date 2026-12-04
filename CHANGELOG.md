@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.8 - 2026-12-04
+
+- `ops_bash` calls that pass `script_path` instead of `command` no longer render as a bare `Tool call`: the collapsed row shows the script path and the body has a `Script` block.
+- Added `scriptKeys` to the map schema so a shell-family card can name its script argument.
+
 ## 0.3.7 - 2026-12-03
 
 - Mapped the last five JumpServer tools, so `list_jobs`, `list_assets`, `get_status`, `upload_file` and `download_file` stop falling back to raw JSON; both the plain and the `-prod` servers are covered.

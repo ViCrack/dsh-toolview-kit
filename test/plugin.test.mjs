@@ -189,6 +189,24 @@ test('ops_bash result renders command, output and exit code', () => {
   assert.ok(!text.includes('[exit code: 0]'), 'exit marker must be stripped from the output body');
 });
 
+test('ops_bash script_path shows the script instead of an empty command', () => {
+  const { registrations } = loadPlugin();
+  const text = textOf(render(registrations, 'ops_bash', {
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      call: { name: 'ops_bash', argsRaw: JSON.stringify({ script_path: 'E:/demo/check-system-curl.sh', description: 'Probe curl' }) },
+      content: [{ type: 'text', text: 'probe done\n[exit code: 7]' }],
+      isError: false
+    }
+  }));
+  assert.match(text, /Script/);
+  assert.match(text, /check-system-curl\.sh/);
+  assert.match(text, /exit 7/);
+  assert.ok(!text.includes('Tool call'), 'a script run must not fall back to the generic summary');
+  assert.ok(!text.includes('$ '), 'the script path is not a shell command line');
+});
+
 test('non-zero exit code and failure state are surfaced', () => {
   const { registrations } = loadPlugin();
   const text = textOf(render(registrations, 'ops_bash', {

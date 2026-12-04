@@ -48,7 +48,7 @@ function loadTools() {
     if (!entry || typeof entry !== 'object') fail('entry for ' + name + ' must be an object');
     if (!KINDS.has(entry.kind)) fail('entry ' + name + ' has unknown kind "' + entry.kind + '"');
     if (!/^[A-Za-z0-9_.:-]+$/.test(name)) fail('tool name "' + name + '" contains unsupported characters');
-    for (const key of ['commandKeys', 'pathKeys', 'queryKeys', 'targetKeys', 'jobKeys']) {
+    for (const key of ['commandKeys', 'scriptKeys', 'pathKeys', 'queryKeys', 'targetKeys', 'jobKeys']) {
       if (entry[key] === undefined) continue;
       if (!Array.isArray(entry[key]) || entry[key].some((item) => typeof item !== 'string' || item === '')) {
         fail('entry ' + name + ' has invalid "' + key + '" (expected an array of non-empty strings)');

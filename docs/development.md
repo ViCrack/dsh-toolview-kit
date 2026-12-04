@@ -9,7 +9,7 @@ dsh-toolview-kit/
 ├── scripts/build.mjs        # 校验映射 + 内联 + 产出 lib/client.js + 语法检查
 ├── lib/index.js             # 宿主半：空实现
 ├── lib/client.js            # 构建产物（勿手改）
-├── test/plugin.test.mjs     # 18 个用例
+├── test/plugin.test.mjs     # 19 个用例
 └── docs/                    # 安装、卡片说明
 ```
 
@@ -38,7 +38,7 @@ function register(ctx, key) {
 1. **映射覆盖**：断言 15 个 `ops_*` 文件工具、`ops_bash`、4 个 JumpServer 命令、6 个回执查询与文件传输工具、6 个列表与状态工具都在表里，且写操作归到 `file-write`。
 2. **loader 形状**：`vm` 里跑 `lib/client.js`，断言调用 `load`、`id` 等于包名、`require('react')` 可解析。
 3. **注册**：用假 `ctx.slots` 收集注册，断言 32 个 key 与映射表一一对应。
-4. **渲染**：极小 React stub（`createElement` + `useState`）直接调用视图，把元素树拍平成文本，断言命令、输出、退出码、路径、目标资产、取消态、file-write Diff、列表行与状态字段。
+4. **渲染**：极小 React stub（`createElement` + `useState`）直接调用视图，把元素树拍平成文本，断言命令、脚本路径、输出、退出码、路径、目标资产、取消态、file-write Diff、列表行与状态字段。
 
 新增交互（例如折叠记忆）时，优先给 stub 加能力，而不是把组件改成不可测的副作用代码。
 
