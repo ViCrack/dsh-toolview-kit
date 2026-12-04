@@ -4,7 +4,7 @@
 
 | kind | 折叠行主信息 | 展开区 |
 | --- | --- | --- |
-| `shell` | `$ command` 首行 | 命令块、输出块、CWD、退出码 |
+| `shell` | `$ command` 或脚本路径首行 | 命令块或脚本块、输出块、CWD、退出码 |
 | `mcp-shell` | 命令首行 + 目标资产 | 同上，另加 `MCP · <label>` 标题 |
 | `mcp-receipt` | `job <id>` 或目标路径 | 作业状态、按资产分段的输出 |
 | `mcp-data` | 条目数（`n items`）或前两个字段 | 标签字段、每项一行 |
@@ -60,7 +60,7 @@ Windows 下 `ops_edit_file` 由 dsh-ops 宿主执行时可能保留目标文件�
 ## 扩展一个新工具
 
 1. 在 `config/tools.json` 的 `tools` 里加一项，key 必须是线上工具名。
-2. 选 `kind`（`shell` / `mcp-shell` / `mcp-receipt` / `mcp-data` / `file-read` / `file-write`），补 `commandKeys` / `pathKeys` / `queryKeys` / `targetKeys` / `jobKeys` 中适用的那组。
+2. 选 `kind`（`shell` / `mcp-shell` / `mcp-receipt` / `mcp-data` / `file-read` / `file-write`），补 `commandKeys` / `scriptKeys` / `pathKeys` / `queryKeys` / `targetKeys` / `jobKeys` 中适用的那组。
 3. `npm run build && npm test`。
 4. 重开 DSH Desktop；主题令牌在宿主启动时注入，旧会话不会热替换客户端 bundle。
 

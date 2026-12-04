@@ -38,7 +38,7 @@ npm test
 dsh plugin --profile desktop add file://$PWD
 ```
 
-`npm test` 会先构建再跑 18 个用例，覆盖工具映射、loader 形状、注册数量、卡片渲染、Diff、JumpServer 回执（执行、回执查询、文件传输）和列表/状态字段。测试不需要 DSH 运行时：用 `node:vm` 模拟 `window.__ModuleLoader__`，配一个极小的 React stub 渲染并断言文本。
+`npm test` 会先构建再跑 19 个用例，覆盖工具映射、loader 形状、注册数量、卡片渲染、Diff、JumpServer 回执（执行、回执查询、文件传输）和列表/状态字段。测试不需要 DSH 运行时：用 `node:vm` 模拟 `window.__ModuleLoader__`，配一个极小的 React stub 渲染并断言文本。
 
 手工登记、junction 接入、回滚和排障写在 [docs/installation.md](docs/installation.md)。
 
@@ -63,6 +63,7 @@ dsh plugin --profile desktop add file://$PWD
 几处取数细节：
 
 - 退出码取结果尾部的 `[exit code: N]`，展示时从正文剥离；`interrupted` 单独标成取消。
+- `ops_bash` 除了 `command`，也能收到 `script_path` 去执行脚本文件；折叠行显示脚本路径，展开区是 `Script` 块，不会只剩一个 `Tool call` 空卡片。
 - JumpServer 返回的是 `{ok, state, job_id, out, results[]}` 这种作业回执。卡片会取出 `results[].ip` 和 `out`、`state`、`job_id`，把 `host | CHANGED | rc=0 >>` 这类 Ansible 包头换成小标题并折成 `exit N`，多台资产各占一段。
 - `get_command_result` 是同一个回执形状的异步查询：折叠行直接用 `job_id` 当摘要，展开后照旧按资产分段，不再甩一坨 JSON。
 - `upload_file` / `download_file` 复用这套解包：折叠行给出本地路径与目标资产，展开后按资产列出落地结果。
@@ -98,6 +99,7 @@ dsh plugin --profile desktop add file://$PWD
 | `kind` | `shell`、`mcp-shell`、`mcp-receipt`、`mcp-data`、`file-read`、`file-write`、`mcp` |
 | `label` | 折叠行标题；`mcp__*` 自动加 `MCP · ` 前缀，省略时由工具名推导 |
 | `commandKeys` | 依次尝试的参数名，取第一个非空值当命令 |
+| `scriptKeys` | 脚本文件参数名（`ops_bash` 的 `script_path`），折叠行显示路径、展开区给 `Script` 块 |
 | `pathKeys` | 文件类工具的目标路径参数名，支持数组值（如 `files`） |
 | `queryKeys` | 搜索或匹配条件的参数名 |
 | `targetKeys` | 目标资产参数名（JumpServer 的 `ips`） |
@@ -109,7 +111,7 @@ dsh plugin --profile desktop add file://$PWD
 
 ```bash
 npm run build     # src/client-template.js + config/tools.json → lib/client.js
-npm test          # 构建 + 18 个用例
+npm test          # 构建 + 19 个用例
 npm run verify    # 检查本机 desktop profile 的依赖、bundle 和 junction
 ```
 

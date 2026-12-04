@@ -6,6 +6,7 @@
       "kind": "shell",
       "label": "Bash",
       "commandKeys": ["command", "cmd", "script", "shellCommand"],
+      "scriptKeys": ["script_path"],
       "targetKeys": ["ips", "hosts", "targets"]
     },
 

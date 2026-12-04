@@ -264,6 +264,12 @@
           return value === undefined ? '' : pretty(value);
         }
 
+        /** `ops_bash` runs a script file when it is given `script_path` instead of `command`. */
+        function scriptText(args, config) {
+          const value = firstValue(args, config && config.scriptKeys);
+          return value === undefined ? '' : pretty(value);
+        }
+
         function pathText(args, config) {
           const value = firstValue(args, config && config.pathKeys);
           return value === undefined ? '' : pretty(value);
@@ -561,6 +567,7 @@
           const result = normalizeResult(block, config);
           const status = statusOf(props, block, result);
           const command = commandText(args, config);
+          const script = scriptText(args, config);
           const path = pathText(args, config);
           const query = queryText(args, config);
           const targets = targetKeysText(args, config);
@@ -574,7 +581,7 @@
             ? firstValue(args, ['expectedRevision', 'revision'])
             : undefined;
           const isShell = config.kind === 'shell' || config.kind === 'mcp-shell';
-          const primary = isShell ? command : path;
+          const primary = isShell ? (command || script) : path;
           const summary = compactText(primary || query || payload || jobSummary || dataSummary || 'Tool call', MAX_SUMMARY_CHARS);
           const output = compactText(result.output || (phase === 'result' ? 'No output' : ''), MAX_OUTPUT_CHARS);
           const cardLabel = labelOf(name, config);
@@ -600,6 +607,7 @@
 
           const sections = [];
           if (command) sections.push(h(Section, { key: 'command', title: 'Command', value: '$ ' + command, maxHeight: 180 }));
+          else if (script) sections.push(h(Section, { key: 'script', title: 'Script', value: script, maxHeight: 140 }));
           if (path && !isShell) sections.push(h(Section, { key: 'path', title: 'Path', value: path, maxHeight: 140 }));
           if (query) sections.push(h(Section, { key: 'query', title: 'Query', value: query, maxHeight: 140 }));
           if (diff) {
