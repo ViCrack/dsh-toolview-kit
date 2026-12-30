@@ -9,7 +9,7 @@ dsh-toolview-kit/
 ├── scripts/build.mjs        # 校验映射 + 内联 + 产出 lib/client.js + 语法检查
 ├── lib/index.js             # 宿主半：空实现
 ├── lib/client.js            # 构建产物（勿手改）
-├── test/plugin.test.mjs     # 19 个用例
+├── test/plugin.test.mjs     # 23 个用例
 └── docs/                    # 安装、卡片说明
 ```
 

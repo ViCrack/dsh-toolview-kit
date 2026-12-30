@@ -507,7 +507,7 @@ test('asset listings render one row per host instead of raw JSON', () => {
   assert.match(text, /MCP · JumpServer Prod \(assets\)/);
   assert.match(text, /2 items/);
   assert.match(text, /10\.0\.0\.11/);
-  assert.match(text, /gw-01.example/);
+  assert.match(text, /gw-01\.example/);
   assert.ok(!text.includes('"asset_id"'), 'list rows must not dump the raw JSON object');
 });
 
