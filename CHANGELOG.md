@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.9 - 2026-12-30
+
+- Failures that dsh-ops settles as normal results (`isError: false`, outcome in `meta.opsOutcome`) are no longer shown as green Done: `statusOf` now marks `opsOutcome.error`, failing statuses, non-zero `failed` counters, and `meta.stopped: true` as Failed.
+
 ## 0.3.8 - 2026-12-04
 
 - `ops_bash` calls that pass `script_path` instead of `command` no longer render as a bare `Tool call`: the collapsed row shows the script path and the body has a `Script` block.

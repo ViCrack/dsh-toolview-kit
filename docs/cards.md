@@ -55,7 +55,11 @@ Windows 下 `ops_edit_file` 由 dsh-ops 宿主执行时可能保留目标文件�
 | `start` 且无结果 | Running（蓝） |
 | `error.code === 'interrupted'` | Cancelled（黄） |
 | `isError`、`error` 存在，或退出码非 0 | Failed（红） |
-| 其余 `result` | Done（绿） |
+| `meta.stopped === true` | Failed（红） |
+| `meta.opsOutcome.error` 存在，`status` 为 `error` / `rejected` / `failed` / `unknown` / `unavailable`，或 `failed > 0` | Failed（红） |
+| 其余 `result`（包括 `status: partial` 但 `failed: 0` 的截断读取） | Done（绿） |
+
+dsh-ops 的文件工具失败时正常 resolve（宿主的 `isError` 仍为 `false`），错误码和计数在 `meta.opsOutcome` 里（例如 `ops_edit_file` 的 `EDIT_CONFLICT`）；卡片读取该元数据判断状态，而不是只看 `isError`。
 
 ## 扩展一个新工具
 

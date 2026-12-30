@@ -223,6 +223,61 @@ test('non-zero exit code and failure state are surfaced', () => {
   assert.match(text, /boom/);
 });
 
+test('structured ops failures settled with isError false still show as Failed', () => {
+  const { registrations } = loadPlugin();
+  const text = textOf(render(registrations, 'ops_edit_file', {
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      call: { name: 'ops_edit_file', argsRaw: JSON.stringify({ path: 'src/index.js', edits: [{ oldText: 'old', newText: 'new' }] }) },
+      content: [{ type: 'text', text: '[cwd: E:/demo]\nerror: EDIT_CONFLICT\n[Notice: effectState=none; retry=after-input-change; phase=preflight.]' }],
+      isError: false,
+      meta: { opsOutcome: { status: 'error', error: { code: 'EDIT_CONFLICT', effectState: 'none' } } }
+    }
+  }));
+  assert.match(text, /Failed/);
+  assert.match(text, /EDIT_CONFLICT/);
+  assert.ok(!text.includes('Done'), 'a failed outcome must not be reported as Done');
+});
+
+test('stopped, rejected and partial-failure outcomes show as Failed', () => {
+  const { registrations } = loadPlugin();
+  const base = {
+    kind: 'tool-result',
+    call: { name: 'ops_read_files', argsRaw: JSON.stringify({ files: [{ path: 'a.txt' }, { path: 'b.txt' }] }) },
+    content: [{ type: 'text', text: 'read a.txt' }],
+    isError: false
+  };
+  const stopped = textOf(render(registrations, 'ops_read_files', { phase: 'result', block: { ...base, meta: { stopped: true } } }));
+  assert.match(stopped, /Failed/);
+  const rejected = textOf(render(registrations, 'ops_read_files', {
+    phase: 'result',
+    block: { ...base, meta: { opsOutcome: { status: 'rejected', error: { code: 'POLICY_DENIED', effectState: 'none' } } } }
+  }));
+  assert.match(rejected, /Failed/);
+  const partial = textOf(render(registrations, 'ops_read_files', {
+    phase: 'result',
+    block: { ...base, meta: { opsOutcome: { status: 'partial', failed: 1, complete: false } } }
+  }));
+  assert.match(partial, /Failed/);
+});
+
+test('truncated reads without failed items stay Done', () => {
+  const { registrations } = loadPlugin();
+  const text = textOf(render(registrations, 'ops_read_files', {
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      call: { name: 'ops_read_files', argsRaw: JSON.stringify({ files: [{ path: 'a.txt' }] }) },
+      content: [{ type: 'text', text: 'lines 1-50 of 500' }],
+      isError: false,
+      meta: { opsOutcome: { status: 'partial', failed: 0, complete: false, omitted: 10 } }
+    }
+  }));
+  assert.match(text, /Done/);
+  assert.ok(!text.includes('Failed'));
+});
+
 test('interrupted calls render as cancelled', () => {
   const { registrations } = loadPlugin();
   const text = textOf(render(registrations, 'ops_bash', {
