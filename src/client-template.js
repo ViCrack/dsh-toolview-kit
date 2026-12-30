@@ -207,7 +207,13 @@
 
         function parseExit(text, block) {
           const direct = block && (block.exitCode !== undefined ? block.exitCode : (block.result && block.result.exitCode));
-          let exitCode = direct === undefined || direct === null || direct === '' ? undefined : Number(direct);
+          // dsh-ops persists the shell exit code in meta.opsShell.exitCode. Spilled
+          // outputs lose the trailing `[exit code: N]` marker, so read the metadata
+          // first and only fall back to the text marker.
+          const shellMeta = block && block.meta && block.meta.opsShell;
+          const metaExit = shellMeta && typeof shellMeta === 'object' ? shellMeta.exitCode : undefined;
+          const candidate = direct !== undefined && direct !== null && direct !== '' ? direct : metaExit;
+          let exitCode = candidate === undefined || candidate === null || candidate === '' ? undefined : Number(candidate);
           let output = text || '';
           const match = output.match(EXIT_CODE_RE);
           if (match) {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.10 - 2026-12-30
+
+- `ops_bash` results whose output was spilled no longer lose their exit code: `parseExit` now reads `meta.opsShell.exitCode` before falling back to the trailing `[exit code: N]` marker, so non-zero spilled runs show as Failed instead of green Done.
+
 ## 0.3.9 - 2026-12-30
 
 - Failures that dsh-ops settles as normal results (`isError: false`, outcome in `meta.opsOutcome`) are no longer shown as green Done: `statusOf` now marks `opsOutcome.error`, failing statuses, non-zero `failed` counters, and `meta.stopped: true` as Failed.

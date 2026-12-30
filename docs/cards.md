@@ -29,7 +29,7 @@ DSH 把一次工具调用分成三个阶段交给视图组件：`preparing` → 
 - 输出既可能是 `{ type: 'text', text }` 数组，也可能是纯字符串或对象；解析器逐层取 `text` / `output` / `content` / `result` / `json`。
 - JumpServer MCP 的对象回执会识别 `ok`、`state`、`job_id`、`out` 和 `results[]`：输出只展示每个资产的 `out`，保留资产 IP、作业号和状态；`host | CHANGED | rc=N >>` / `host | FAILED | rc=N >>` 包头会被移除，`rc` 转成退出码。`mcp-receipt`（`get_command_result`、`upload_file`、`download_file`）走同一套解包，折叠行用 `job_id` 或目标路径当摘要。
 - `list_jobs`、`list_assets`、`get_status` 返回普通 JSON：`mcp-data` 把顶层标量做成 `label: value` 字段，把数组按 `ip`、`hostname`、`job_id`、`state` 等字段铺成每项一行，剩下的长文本（如 `out`）压成行尾摘要；解析不出对象时仍退回输出块。
-- 退出码优先取结构化字段 `exitCode`，其次取 JumpServer 每个结果的 `rc`，最后从正文尾部的 `[exit code: N]` 提取，并在展示前剥离该标记。
+- 退出码优先取结构化字段 `exitCode` 与 `meta.opsShell.exitCode`（输出落盘 spill 时正文不再带退出码标记，以元数据为准），其次取 JumpServer 每个结果的 `rc`，最后从正文尾部的 `[exit code: N]` 提取，并在展示前剥离该标记。
 
 ## 文件写入 Diff
 
@@ -54,7 +54,7 @@ Windows 下 `ops_edit_file` 由 dsh-ops 宿主执行时可能保留目标文件�
 | `preparing` | Queued（黄） |
 | `start` 且无结果 | Running（蓝） |
 | `error.code === 'interrupted'` | Cancelled（黄） |
-| `isError`、`error` 存在，或退出码非 0 | Failed（红） |
+| `isError`、`error` 存在，或退出码（含 `meta.opsShell.exitCode`）非 0 | Failed（红） |
 | `meta.stopped === true` | Failed（红） |
 | `meta.opsOutcome.error` 存在，`status` 为 `error` / `rejected` / `failed` / `unknown` / `unavailable`，或 `failed > 0` | Failed（红） |
 | 其余 `result`（包括 `status: partial` 但 `failed: 0` 的截断读取） | Done（绿） |

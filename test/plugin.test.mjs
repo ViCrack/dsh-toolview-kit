@@ -262,6 +262,29 @@ test('stopped, rejected and partial-failure outcomes show as Failed', () => {
   assert.match(partial, /Failed/);
 });
 
+test('ops_bash spilled output reads its exit code from meta.opsShell', () => {
+  const { registrations } = loadPlugin();
+  const base = {
+    kind: 'tool-result',
+    call: { name: 'ops_bash', argsRaw: JSON.stringify({ command: 'npm run check' }) },
+    content: [{ type: 'text', text: 'build output ...\nOutput exceeded the inline budget; full text was spilled. Use read with offset/limit, or grep this path to search within it.' }],
+    isError: false
+  };
+  const failed = textOf(render(registrations, 'ops_bash', {
+    phase: 'result',
+    block: { ...base, meta: { opsShell: { exitCode: 2 } } }
+  }));
+  assert.match(failed, /Failed/);
+  assert.match(failed, /exit 2/);
+  assert.ok(!failed.includes('Done'), 'a spilled non-zero shell result must not be reported as Done');
+  const ok = textOf(render(registrations, 'ops_bash', {
+    phase: 'result',
+    block: { ...base, meta: { opsShell: { exitCode: 0 } } }
+  }));
+  assert.match(ok, /Done/);
+  assert.match(ok, /exit 0/);
+});
+
 test('truncated reads without failed items stay Done', () => {
   const { registrations } = loadPlugin();
   const text = textOf(render(registrations, 'ops_read_files', {
